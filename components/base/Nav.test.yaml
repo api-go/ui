@@ -1,6 +1,9 @@
 testData:
+  preferences: { dark: false, density: sm }
   horizontal: { selected: null }
   vertical: { selected: null }
+  theme: null
+  density: lg
   brand: { icon: box, label: Apigo }
   items:
     - { type: label, label: Main }
@@ -9,12 +12,41 @@ testData:
     - { type: fill }
     - { type: button, name: settings, label: Settings }
 cases:
+  - name: small horizontal nav keeps the icon and accessible label
+    covers: [attributes.icons-on-small]
+    attributes: { id: subject, icons-on-small: true, "$.state.list": "[{type:'button',name:'home',label:'Home',icon:'house'},{type:'button',name:'settings',label:'Settings'}]" }
+    before:
+      - script: "const [home,settings]=subject.querySelectorAll('.nav-link');return home.getAttribute('aria-label')==='Home'&&!!home.querySelector('i')&&(getComputedStyle(home.querySelector('span')).display==='none')===(innerWidth<768)&&getComputedStyle(settings.querySelector('span')).display!=='none'"
   - name: icon dropdown actions expose the label without decorative glyphs
     attributes: { id: subject, "$.state.list": "[{type:'dropdown',name:'menu',label:'Menu',align:'start',items:[{type:'button',name:'records',label:'Records',icon:'list'}]}]" }
     actions:
       - click: '#subject [data-bs-toggle]'
     after:
       - script: "const button=subject.querySelector('.dropdown-item');return button.getAttribute('type')==='button'&&button.getAttribute('aria-label')==='Records'&&button.querySelector('i').getAttribute('aria-hidden')==='true'"
+  - name: fixed settings keep long options in a scrollable menu
+    attributes:
+      id: subject
+      "$.state.list": "[{type:'dropdown',name:'settings',label:'Settings',icon:'sliders2',caret:false,keepVisible:true,items:Array.from({length:30},(_,i)=>({type:'button',name:'setting-'+i,label:'Setting '+i}))}]"
+    actions:
+      - click: '#subject [data-bs-toggle=dropdown]'
+    after:
+      - script: |
+          const menu = subject.querySelector('.nav-fixed-action .dropdown-menu.show')
+          const last = menu.querySelector('button:last-of-type')
+          last.focus()
+          return menu.scrollHeight > menu.clientHeight && menu.scrollTop > 0 &&
+            last.getBoundingClientRect().bottom <= menu.getBoundingClientRect().bottom
+  - name: settings options and select write to application data
+    attributes: { id: subject, "$.state.list": "[{type:'dropdown',name:'menu',label:'Menu',items:[{name:'theme',label:'Theme',bind:testData,fallback:'default',options:[{value:'default',label:'Default'},{value:'ocean',label:'Ocean'}]},{type:'select',name:'density',label:'Density',bind:testData,options:[{value:'sm',label:'Compact'},{value:'lg',label:'Comfortable'}]}]}]" }
+    actions:
+      - click: '#subject [data-bs-toggle]'
+      - script: "const select=subject.querySelector('select');if(select.value!=='lg')throw Error('Initial select value');select.value='sm';select.dispatchEvent(new Event('change',{bubbles:true}))"
+      - script: "[...subject.querySelectorAll('[role=group] button')].find(button=>button.textContent.trim()==='Ocean').click()"
+    after:
+      - data: { path: testData.density, equals: sm }
+      - data: { path: testData.theme, equals: ocean }
+      - dom: { selector: '#subject [aria-pressed=true]', containsText: Ocean }
+      - dom: { selector: '#subject .dropdown-menu.show', count: 1 }
   - name: navigation closes the menu while preference actions keep it open
     attributes: { id: subject, "$.state.list": "[{type:'dropdown',name:'menu',label:'Menu',items:[{type:'button',name:'theme',label:'Theme',noselect:true},{type:'button',name:'settings',label:'Settings',noselect:true,closemenu:true}]}]" }
     actions:
@@ -57,6 +89,16 @@ cases:
       - script: "subject.querySelector('[data-bs-toggle]').click()"
     after:
       - dom: { selector: '#subject .dropdown-menu.show', count: 1 }
+  - name: native preferences update without emitting a navigation change
+    attributes: { id: subject, ".changebind": '*', "$.state.list": "[{type:'dropdown',name:'menu',label:'Menu',items:[{type:'switch',name:'dark',label:'Dark mode',bind:testData.preferences},{type:'select',name:'density',label:'Density',bind:testData.preferences,options:[{value:'sm',label:'Compact'},{value:'lg',label:'Roomy'}]}]}]" }
+    actions:
+      - click: '#subject [data-bs-toggle]'
+      - click: '#subject [role=switch]'
+      - script: "const select = subject.querySelector('select'); select.value = 'lg'; select.dispatchEvent(new Event('change', {bubbles: true}))"
+    after:
+      - data: { path: testData.preferences.dark, equals: true }
+      - data: { path: testData.preferences.density, equals: lg }
+      - event: { name: change, count: 0 }
   - name: horizontal rendering selection and events
     attributes: { id: subject, "$.state.brand": testData.brand, "$.state.list": testData.items, "$bind": testData.horizontal.selected }
     slots: {}
@@ -119,6 +161,123 @@ cases:
       - property: { path: subject.state.value, equals: page7 }
       - event: { name: nav, count: 1 }
       - dom: { selector: '#subject .dropdown-menu.show', count: 0 }
+      - dom: { selector: '#subject [data-nav-index="7"]:not([data-nav-hidden="true"]) [aria-current="page"]', count: 1 }
+      - script: "return document.activeElement===subject.querySelector('[data-nav-more] > button')"
+  - name: resize transfers keyboard focus between the bar and overflow menu
+    attributes: {id: subject, style: 'width:360px', "$.state.list": "Array.from({length:4},(_,i)=>({type:'button',name:'page'+i,label:'P'+i}))"}
+    actions:
+      - script: |
+          const inline = subject.querySelector('[data-nav-index="3"] button')
+          const more = subject.querySelector('[data-nav-more] > button')
+          await new Promise(resolve => setTimeout(resolve,80))
+          if (subject.state.overflowIndices.length) throw Error('Wide fixture must show all destinations')
+          inline.focus()
+          subject.style.width = '125px'
+          await new Promise(resolve => setTimeout(resolve,100))
+          if (document.activeElement !== more) throw Error('Focus did not follow the folded destination')
+          more.click()
+          subject.querySelector('[data-nav-menu-index="3"] button').focus()
+          subject.style.width = '360px'
+          await new Promise(resolve => setTimeout(resolve,100))
+          if (document.activeElement !== inline || more.getAttribute('aria-expanded') !== 'false') throw Error('Restored destination must take focus and close its menu')
+  - name: compact settings stay outside navigation overflow
+    attributes:
+      id: subject
+      orientation: horizontal
+      style: 'width:min(100%,240px)'
+      "$.state.list": "[...Array.from({length:5},(_,i)=>({type:'button',name:'page'+i,label:'Destination '+i})),{type:'fill'},{type:'dropdown',name:'Settings',icon:'sliders2',caret:false,keepVisible:true,items:[{type:'label',label:'Preferences'}]}]"
+    before:
+      - script: |
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+          const target=subject.querySelector('[data-nav-index="6"]')
+          return target.dataset.navHidden==='false' && subject.state.overflowIndices.length>0 &&
+            !subject.state.overflowIndices.includes(6) && subject.scrollWidth<=subject.clientWidth+1
+    actions:
+      - click: '#subject [aria-label="Settings"]'
+    after:
+      - dom: { selector: '#subject .nav-fixed-action .dropdown-menu.show', count: 1 }
+      - dom: { selector: '#subject .nav-overflow .dropdown-menu.show', count: 0 }
+
+  - name: enlarged text keeps fixed icon navigation inside the host
+    attributes:
+      id: subject
+      style: 'width:288px'
+      icons-on-small: true
+      "$.state.brand": "{label:'Workspace',icon:'columns-gap'}"
+      "$.state.value": "'settings-page'"
+      "$.state.list": "[{type:'button',name:'home',label:'Home',icon:'house'},{type:'button',name:'settings-page',label:'Account settings',icon:'person-gear'},{type:'fill'},{type:'dropdown',name:'Display settings',icon:'sliders2',keepVisible:true,caret:false,items:[]}]"
+    actions:
+      - script: |
+          const root = document.documentElement
+          const previous = root.style.fontSize
+          const toggle = document.createElement('button')
+          toggle.className = 'btn btn-link flex-shrink-0 me-2'
+          toggle.setAttribute('data-nav-sidebar-toggle', '')
+          toggle.innerHTML = '<i class="bi bi-list"></i>'
+          subject.prepend(toggle)
+          root.style.fontSize = '200%'
+          try {
+            const brand = subject.querySelector('.nav-brand')
+            const more = subject.querySelector('[data-nav-more] > button')
+            const display = subject.querySelector('.nav-fixed-action > button')
+            const fits = () => [toggle, display, more].every(button => button.getBoundingClientRect().right <= subject.getBoundingClientRect().right + .5)
+            for (let frame = 0; frame < 12; frame++) {
+              await new Promise(requestAnimationFrame)
+              if (subject.classList.contains('nav-tight') && fits()) break
+            }
+            if (getComputedStyle(brand.querySelector('span')).display !== 'none' || !brand.getAttribute('aria-label').includes('Workspace')) {
+              throw Error('Compact brand should keep its icon and accessible title')
+            }
+            if (!fits()) {
+              throw Error('Fixed navigation overflow: '+[subject,toggle,display,more].map(node=>[node.getBoundingClientRect().x,node.getBoundingClientRect().width]).join('; '))
+            }
+          } finally {
+            root.style.fontSize = previous
+            toggle.remove()
+          }
+  - name: bottom navigation gives destinations equal width with enlarged text
+    attributes: {id: subject, style: 'width:320px', orientation: bar, "$.state.list": "[{type:'button',name:'home',label:'首页',icon:'house'},{type:'button',name:'category',label:'分类',icon:'grid'},{type:'button',name:'cart',label:'购物车',icon:'cart'},{type:'button',name:'account',label:'我的',icon:'person'}]"}
+    actions:
+      - script: |
+          const root = document.documentElement
+          const previous = root.style.fontSize
+          root.style.fontSize = '200%'
+          try {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const buttons = [...subject.querySelectorAll('[data-nav-items] .nav-link')]
+            const widths = buttons.map(button => button.getBoundingClientRect().width)
+            if (widths.length !== 4 || new Set(widths).size !== 1 || buttons.some(button => button.scrollWidth > button.clientWidth)) {
+              throw Error('The bottom bar must provide four equal, unclipped destinations')
+            }
+          } finally { root.style.fontSize = previous }
+
+  - name: a newly visible sidebar toggle reduces available navigation width
+    attributes: { id: subject, style: 'width:320px', "$.state.list": "Array.from({length:6},(_,i)=>({type:'button',name:'page'+i,label:'Page '+i}))" }
+    before:
+      - script: |
+          const toggle=document.createElement('button')
+          toggle.type='button'
+          toggle.id='sidebar-toggle'
+          toggle.textContent='Sidebar'
+          toggle.className='btn btn-link flex-shrink-0'
+          toggle.style.width='110px'
+          toggle.hidden=true
+          subject.querySelector('[data-nav-items]').before(toggle)
+      - wait: 80
+      - script: |
+          testData.originalWidth=subject.clientWidth
+          testData.originalOverflow=subject.state.overflowIndices.length
+    actions:
+      - script: "subject.querySelector('#sidebar-toggle').hidden=false"
+      - wait: 80
+    after:
+      - script: |
+          const area=subject.querySelector('[data-nav-items]')
+          const right=area.getBoundingClientRect().right
+          const visible=area.querySelectorAll('[data-nav-index][data-nav-hidden="false"],[data-nav-more][data-nav-hidden="false"]')
+          return subject.clientWidth===testData.originalWidth &&
+            subject.state.overflowIndices.length>testData.originalOverflow &&
+            [...visible].every(item=>item.getBoundingClientRect().right<=right+1)
   - name: item Bootstrap utilities survive overflow and keep current emphasis
     attributes: {id: subject, style: 'width:160px', "$.state.value": "'page3'", "$.state.list": "Array.from({length:4},(_,i)=>({type:'button',name:'page'+i,label:'Destination '+i,class:'bg-transparent text-body-emphasis'}))"}
     actions: [{wait: 80}]
@@ -127,7 +286,7 @@ cases:
   - name: default vertical selection retains neutral surface instead of Bootstrap primary pills
     attributes: {id: subject, vertical: true, "$.state.value": "'home'", "$.state.list": "[{type:'button',name:'home',label:'Home'}]"}
     after:
-      - script: "const active=subject.querySelector('.nav-link.active');const color=getComputedStyle(subject).getPropertyValue('--bs-secondary-rgb').split(',').map(Number);const actual=getComputedStyle(active).backgroundColor.match(/[\\d.]+/g).map(Number);return JSON.stringify(actual)===JSON.stringify([...color,0.18])"
+      - script: "const active=subject.querySelector('.nav-link.active');const color=getComputedStyle(subject).getPropertyValue('--bs-secondary-rgb').split(',').map(Number);const actual=getComputedStyle(active).backgroundColor.match(/[\\d.]+/g).map(Number);const themed=active.cloneNode(false);themed.className='text-primary-emphasis';active.after(themed);const sameColor=getComputedStyle(active).color===getComputedStyle(themed).color;themed.remove();return sameColor&&JSON.stringify(actual)===JSON.stringify([...color,0.18])"
   - name: one data set switches vertical rail bar and horizontal without changing selection
     attributes: { id: subject, adaptive: true, "$.state.orientation": "'vertical'", "$.state.value": "'home'", "$.state.list": "[{type:'button',name:'home',label:'Home',icon:'house'},{type:'button',name:'tasks',label:'Tasks',icon:'check'}]" }
     before:

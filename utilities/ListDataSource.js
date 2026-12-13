@@ -18,6 +18,11 @@ globalThis.ListDataSource = {
         if(JSON.stringify(filters)!==JSON.stringify(state.filters))state.filters=NewState(filters)
       }
     }
+    source.restoreQuery=query=>{
+      source.setQuery(query)
+      source.setPageSize(positive(query.pagesize,20))
+      state.page=positive(query.page,1)
+    }
     source.setItems=next=>{if(!Array.isArray(next))throw new TypeError('ListDataSource items must be an array');items=next;return source.reload()}
     source.reload=async()=>{
       if(disposed)return false

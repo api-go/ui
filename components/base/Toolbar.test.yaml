@@ -1,0 +1,13 @@
+cases:
+  - name: moves only optional controls and keeps their state
+    attributes: {id: subject, style: 'width:240px'}
+    slots:
+      tools: '<template><input class="flex-fill form-control" aria-label="Search"><select data-toolbar-item class="form-select"><option>Visible option</option><option>Retained</option></select></template>'
+      actions: '<template><button class="btn btn-primary" type="button">Create record</button></template>'
+    actions:
+      - wait: 100
+      - click: '#subject [data-bs-toggle="dropdown"]'
+      - script: "const control=subject.querySelector('select');if(!control.closest('.dropdown-menu.show'))throw Error('Filter did not overflow');control.value='Retained';subject.querySelector('[data-bs-toggle=dropdown]').focus();subject.style.width='600px'"
+      - wait: 150
+    after:
+      - script: "const control=subject.querySelector('select');return control.parentElement.hasAttribute('data-toolbar-group')&&control.value==='Retained'&&subject.querySelector('.toolbar-overflow').hidden&&document.activeElement===control"

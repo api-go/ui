@@ -1,0 +1,33 @@
+<script>
+  const editorModes = [
+    {type:'button',name:'board',label:'{#看板#}',icon:'kanban'}, {type:'button',name:'graph',label:'{#流程图#}',icon:'diagram-3'},
+    {type:'button',name:'map',label:'{#思维导图#}',icon:'bezier2'}, {type:'button',name:'brief',label:'{#活动说明#}',icon:'file-earmark-text'}
+  ]
+  const editorMode = () => editorModes.find(mode => mode.name === Hash.sampleEditor)?.name ?? editorModes[0].name
+  State.sampleBoard ??= {columns:[
+    {id:'todo',title:'待准备',items:[{id:'brief',title:'整理活动简报'}]},
+    {id:'ready',title:'待审核',items:[{id:'photos',title:'核对活动图片'}]}
+  ]}
+  State.sampleGraph ??= {nodes:[{id:'draft',title:'整理资料',content:'核对活动时间和联系人',x:0,y:0},{id:'publish',title:'提交审核',content:'确认公告和附件',x:250,y:175}],edges:[{id:'review',label:'资料齐全',from:'draft',to:'publish'}],view:{x:20,y:72,scale:.85}}
+  State.sampleMap ??= {nodes:[{id:'root',title:'活动策划'},{id:'people',title:'人员'},{id:'space',title:'场地'}],edges:[{id:'a',from:'root',to:'people'},{id:'b',from:'root',to:'space'}],view:{}}
+  State.sampleBrief ??= `# 活动说明
+
+> 对外发布前，由活动负责人确认时间、场地和附件。
+
+1. 整理参会资料
+   - 核对参会名单
+   - 补齐场地指引
+2. 确认活动时间
+3. 提交审核
+`
+</script>
+<section class="d-flex flex-column flex-fill overflow-hidden">
+  <Nav id="planningEditorNav" icons-on-small class="flex-shrink-0 border-bottom px-2" $.state.list="editorModes" $.state.value="editorMode()" $onchange="Hash.sampleEditor=event.detail"></Nav>
+  <Kanban class="flex-fill overflow-hidden" toolbar $if="editorMode()==='board'" $.state.data="State.sampleBoard" $onsave="State.sampleBoard=event.detail.data;Toast.show('{#看板已保存到本次预览#}')"></Kanban>
+  <GraphEditor class="flex-fill overflow-hidden" toolbar $if="editorMode()==='graph'" $.state.data="State.sampleGraph" $onsave="State.sampleGraph=event.detail.data;Toast.show('{#流程图已保存到本次预览#}')"></GraphEditor>
+  <Mindmap class="flex-fill overflow-hidden" toolbar $if="editorMode()==='map'" $.state.data="State.sampleMap" $onsave="State.sampleMap=event.detail.data;Toast.show('{#导图已保存到本次预览#}')"></Mindmap>
+  <SplitPane class="flex-fill overflow-hidden" min="240" toggle-in="planningEditorNav" sidebar-label="{#编辑活动说明#}" toggle-icon="pencil" $if="editorMode()==='brief'" $bind="LocalStorage.sampleBriefWidth">
+    <CodeEditor slot="sidebar" class="h-100" lang="markdown" wrap $bind="State.sampleBrief"></CodeEditor>
+    <section slot="main" class="overflow-auto p-3"><MarkdownViewer $.value="State.sampleBrief"></MarkdownViewer></section>
+  </SplitPane>
+</section>

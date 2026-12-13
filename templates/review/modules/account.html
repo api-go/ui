@@ -1,0 +1,25 @@
+<script>
+  const accountTabs = [
+    {type:'button',name:'profile',label:'{#个人资料#}',icon:'person'},
+    {type:'button',name:'notifications',label:'{#通知偏好#}',icon:'bell',fields:[{name:'notifications',label:'{#接收本地示例通知#}',type:'switch'}]},
+    {type:'button',name:'security',label:'{#安全设置#}',icon:'shield-lock',fields:[{name:'signInAlerts',label:'{#登录提醒偏好#}',type:'switch'}],note:'{#仅保存本机演示偏好。#}'}
+  ]
+  const accountTab = () => accountTabs.find(tab=>tab.name===Hash.accountTab) ?? accountTabs[0]
+  async function saveAccountPreference(event, fields) {
+    event.preventDefault()
+    const values = Object.fromEntries(fields.map(({name})=>[name,!!event.detail[name]]))
+    if (await adminCommit(data=>Object.assign(data.preferences,values),'{#保存账户设置#}',fields.map(field=>field.label).join('、'))) State.changes.AdminPreferences=false
+  }
+</script>
+<section class="container-md overflow-auto py-3 py-md-4">
+  <h1 class="h4">{#账户设置#}</h1>
+  <Nav class="border-bottom mb-3" icons-on-small $.state.list="accountTabs" $.state.value="accountTab().name" .changebind="*" $onchange="adminGo({adminPage:'profile',accountTab:event.detail},true)"></Nav>
+  <div class="col-lg-8 col-xl-7">
+    <AutoForm $if="!accountTab().fields" data-changebind-scope .changebind="AdminProfile" vertical submitlabel="{#保存#}" $.state.schema="adminProfileFields" $.state.data="admin_state.profileDraft" $onsubmit="adminSaveProfile(event)"></AutoForm>
+    <template $each="accountTab().fields ? [accountTab()] : []" as="tab" key="name">
+      <AutoForm data-changebind-scope .changebind="AdminPreferences" vertical submitlabel="{#保存#}" $.state.schema="tab.fields" $.state.data="admin_state.preferencesDraft" $onsubmit="saveAccountPreference(event,tab.fields)"></AutoForm>
+      <p class="small text-body-secondary mt-3" $if="tab.note" $text="tab.note"></p>
+    </template>
+    <label class="form-check mt-3"><input class="form-check-input" type="checkbox" $bind="admin_state.failNextSave"><span class="form-check-label">{#模拟下次保存失败#}</span></label>
+  </div>
+</section>

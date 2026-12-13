@@ -83,7 +83,7 @@ globalThis.Component.register('Kanban', container => {
     const schema = schemas()[kind] || []
     const draft = globalThis.NewState(globalThis.Editor.applyDefaults(globalThis.Editor.clone(value || {}), schema))
     const titles = { column: isNew ? '{#Add column#}' : '{#Edit column#}', card: isNew ? '{#Add card#}' : '{#Edit card#}' }
-    state.editing = { kind, id: draft.id, columnId, isNew, draft, schema, title: titles[kind] }
+    state.editing = { kind, id: draft.id, columnId, destinationId: columnId, isNew, draft, schema, title: titles[kind] }
     const dialog = modal(), form = dialog?.querySelector('AutoForm')
     if (form) {
       form.state.schema = []; form.state._schema = []; form.state.data = draft
@@ -105,18 +105,32 @@ globalThis.Component.register('Kanban', container => {
     const form = modal()?.querySelector('AutoForm')
     if (form?.form && !form.form.reportValidity()) return
     const data = normalize(state.data), value = globalThis.Editor.clone(editing.draft)
+    let movement
     if (editing.kind === 'column') {
       const index = data.columns.findIndex(column => column.id === editing.id)
       if (index < 0) data.columns.push({ ...value, items: value.items || [] })
       else data.columns[index] = { ...data.columns[index], ...value, items: data.columns[index].items }
     } else {
       const column = data.columns.find(item => item.id === editing.columnId)
-      if (!column) return
+      const destination = data.columns.find(item => item.id === editing.destinationId)
+      if (!column || !destination) return
       const index = column.items.findIndex(card => card.id === editing.id)
       if (index < 0) column.items.push(value)
-      else column.items[index] = { ...column.items[index], ...value }
+      else if (column === destination) column.items[index] = { ...column.items[index], ...value }
+      else {
+        const [original] = column.items.splice(index, 1)
+        const card = { ...original, ...value }
+        movement = { card, from: column.id, to: destination.id, oldIndex: index, newIndex: destination.items.length }
+        destination.items.push(card)
+        modal()?.addEventListener('hidden.bs.modal', () => {
+          const moved = container.querySelector(`[data-column-id="${CSS.escape(destination.id)}"] [data-card-id="${CSS.escape(card.id)}"]`)
+          const trigger = moved?.querySelector('[data-kanban-card-edit]') ?? moved
+          trigger?.focus()
+        }, { once: true })
+      }
     }
-    hideEditor(); state.editing = null; changed(data, editing.isNew ? `add-${editing.kind}` : `edit-${editing.kind}`, { value })
+    hideEditor(); state.editing = null
+    changed(data, movement ? 'move-card' : editing.isNew ? `add-${editing.kind}` : `edit-${editing.kind}`, movement || { value })
   }
   container.cancelEdit = () => { hideEditor(); state.editing = null }
   const confirmed = async (message, confirm = true) => !confirm || (globalThis.Dialog?.confirm ? globalThis.Dialog.confirm(message, { type: 'danger' }) : globalThis.confirm(message))
@@ -144,7 +158,7 @@ globalThis.Component.register('Kanban', container => {
   container.onEditorKeydown = event => {
     event.stopPropagation()
     if (event.key === 'Escape') { event.preventDefault(); container.cancelEdit() }
-    else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.target?.matches?.('textarea,button')) { event.preventDefault(); container.commitEdit() }
+    else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.target?.matches?.('textarea,button,select')) { event.preventDefault(); container.commitEdit() }
   }
   modal()?.addEventListener('keydown', container.onEditorKeydown)
   const outsideEditorEscape = event => {
@@ -166,11 +180,11 @@ globalThis.Component.register('Kanban', container => {
   <div $if="this.hasAttribute('toolbar')" slot-id="toolbar" class="kanban-toolbar ui-toolbar d-flex align-items-center border-bottom bg-body px-2 px-sm-3">
     <strong class="text-truncate" $text="this.state.data.title || '{#Kanban#}'"></strong>
     <div $if="!this.readonly" class="dropdown">
-      <button type="button" class="btn  btn-link link-secondary p-1" data-bs-toggle="dropdown" aria-expanded="false" title="{#Board menu#}" aria-label="{#Board menu#}"><i aria-hidden="true" class="bi bi-three-dots"></i></button>
+      <button type="button" class="btn  btn-link text-body-secondary p-1" data-bs-toggle="dropdown" aria-expanded="false" title="{#Board menu#}" aria-label="{#Board menu#}"><i aria-hidden="true" class="bi bi-three-dots"></i></button>
       <ul class="dropdown-menu shadow-sm"><li><button type="button" class="dropdown-item" $onclick="this.addColumn()"><i aria-hidden="true" class="bi bi-layout-three-columns me-2"></i>{#Add column#}</button></li></ul>
     </div>
     <div class="flex-grow-1"></div>
-    <button $if="!this.hasAttribute('nosave')" type="button" class="kanban-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i aria-hidden="true" class="bi bi-save me-1"></i>{#Save#}</button>
+    <button $if="!this.readonly &amp;&amp; !this.hasAttribute('nosave')" type="button" class="kanban-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i aria-hidden="true" class="bi bi-save me-1"></i>{#Save#}</button>
   </div>
   <div class="kanban-columns d-flex gap-3 flex-grow-1 overflow-auto p-3 align-items-stretch bg-body-tertiary">
     <template $each="this.state.data.columns" as="column" index="columnIndex" key="id">
@@ -178,9 +192,9 @@ globalThis.Component.register('Kanban', container => {
         <div slot-id="column-header" class="kanban-column-header d-flex align-items-center gap-2 kanban-column-handle px-2 py-2">
           <i aria-hidden="true" $if="!this.readonly" class="bi bi-grip-vertical text-secondary opacity-50"></i>
           <strong class="text-truncate flex-grow-1 px-1" $text="column.title"></strong><span class="badge rounded-pill text-bg-secondary fw-normal" $text="column.items.length"></span>
-          <button $if="!this.readonly" class="btn  btn-link link-secondary p-1" type="button" title="{#Add card#}" aria-label="{#Add card#}" $onclick="event.stopPropagation();this.addCard(column)"><i aria-hidden="true" class="bi bi-plus-lg"></i></button>
+          <button $if="!this.readonly" class="btn  btn-link text-body-secondary p-1" type="button" title="{#Add card#}" aria-label="{#Add card#}" $onclick="event.stopPropagation();this.addCard(column)"><i aria-hidden="true" class="bi bi-plus-lg"></i></button>
           <div $if="!this.readonly" class="dropdown">
-            <button class="btn  btn-link link-secondary p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{#Column menu#}" aria-label="{#Column menu#}" $onclick="event.stopPropagation()"><i aria-hidden="true" class="bi bi-three-dots"></i></button>
+            <button class="btn  btn-link text-body-secondary p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{#Column menu#}" aria-label="{#Column menu#}" $onclick="event.stopPropagation()"><i aria-hidden="true" class="bi bi-three-dots"></i></button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
               <li><button type="button" class="dropdown-item" $onclick="this.editColumn(column)"><i aria-hidden="true" class="bi bi-pencil me-2"></i>{#Edit column#}</button></li>
               <li><hr class="dropdown-divider"></li>
@@ -190,9 +204,9 @@ globalThis.Component.register('Kanban', container => {
         </div>
         <div class="kanban-items flex-grow-1 overflow-auto position-relative px-2 pb-2" $data-column-id="column.id">
           <template $each="column.items" as="card" index="cardIndex" key="id">
-            <article class="kanban-card card border-0 mb-2" $data-card-id="card.id" $ondblclick="this.editCard(card,column)">
+            <article tabindex="-1" class="kanban-card card border-0 mb-2" $data-card-id="card.id" $ondblclick="this.editCard(card,column)">
               <div slot-id="card" class="card-body px-3 py-2 kanban-card-handle">
-                <div class="d-flex align-items-start gap-2"><div class="flex-grow-1 min-w-0"><button $if="!this.readonly" type="button" class="btn btn-link p-0 text-body fw-semibold text-start text-break" $onclick="event.stopPropagation();this.editCard(card,column)" $text="card.title"></button><div $if="this.readonly" class="fw-semibold text-break" $text="card.title"></div><div $if="card.content" class="kanban-card-content small text-body-secondary mt-1" $text="card.content"></div></div>
+                <div class="d-flex align-items-start gap-2"><div class="flex-grow-1 min-w-0"><button data-kanban-card-edit $if="!this.readonly" type="button" class="btn btn-link p-0 text-body fw-semibold text-start text-break" $onclick="event.stopPropagation();this.editCard(card,column)" $text="card.title"></button><div $if="this.readonly" class="fw-semibold text-break" $text="card.title"></div><div $if="card.content" class="kanban-card-content small text-body-secondary mt-1" $text="card.content"></div></div>
                   <div slot-id="card-actions" class="d-flex gap-1"></div>
                 </div>
               </div>
@@ -205,7 +219,15 @@ globalThis.Component.register('Kanban', container => {
     <div $if="!this.state.data.columns.length" class="text-muted m-auto">{#No columns#}</div>
   </div>
   <Modal class="kanban-editor">
-    <div slot="body"><div slot-id="editor"><AutoForm nobutton vertical></AutoForm></div></div>
+    <div slot="body">
+      <label class="d-block mb-3" $if="thisNode.closest('Kanban').state.editing?.kind==='card'&&!thisNode.closest('Kanban').state.editing.isNew&&thisNode.closest('Kanban').state.data.columns.length>1">
+        <span class="form-label d-block">{#Move to column#}</span>
+        <select class="form-select" $bind="thisNode.closest('Kanban').state.editing.destinationId">
+          <option $each="thisNode.closest('Kanban').state.data.columns" as="destination" key="id" $value="destination.id" $text="destination.title"></option>
+        </select>
+      </label>
+      <div slot-id="editor"><AutoForm nobutton vertical></AutoForm></div>
+    </div>
     <div slot="footer">
       <button $if="thisNode.closest('Kanban').state.editing && !thisNode.closest('Kanban').state.editing.isNew" type="button" class="kanban-delete-editing btn btn-link text-danger me-auto" $onclick="thisNode.closest('Kanban').deleteEditing()">{#Delete#}</button>
       <button type="button" class="btn btn-secondary" $onclick="thisNode.closest('Kanban').cancelEdit()">{#Cancel#}</button>
@@ -215,16 +237,17 @@ globalThis.Component.register('Kanban', container => {
 </div>
 `), globalThis.Util.makeDom(/*html*/`<style>
   Kanban { display:block; min-height:320px; }
+  Kanban.flex-fill { min-height:0; }
   Kanban .min-h-0 { min-height:0; }
   Kanban .min-w-0 { min-width:0; }
   Kanban .kanban-column { width:calc(18.75 * var(--ui-control-font,1rem)); min-height:180px; align-self:stretch; }
   Kanban .kanban-items { min-height:72px; }
   Kanban .kanban-card { background:var(--bs-body-bg); box-shadow:0 1px 2px rgba(0,0,0,.08); transition:box-shadow .15s, transform .15s; }
-  Kanban .kanban-card:hover { box-shadow:0 3px 10px rgba(0,0,0,.12); transform:translateY(-1px); }
+  Kanban:not([readonly]) .kanban-card:hover { box-shadow:0 3px 10px rgba(0,0,0,.12); transform:translateY(-1px); }
   Kanban .kanban-card-content { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   Kanban .kanban-empty { min-height:64px; }
   Kanban .kanban-items:has(.kanban-card) > .kanban-empty { display:none; }
-  Kanban .kanban-column-handle, Kanban .kanban-card-handle { cursor:grab; }
+  Kanban:not([readonly]) :is(.kanban-column-handle, .kanban-card-handle) { cursor:grab; }
   Kanban .sortable-ghost { opacity:.35; }
   Kanban .sortable-drag { cursor:grabbing; }
 </style>`))

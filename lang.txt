@@ -24,8 +24,10 @@ Board menu
 Boolean
 Calendar view
 Cancel
+Cancel connection
 Central topic
 Choose a location
+Choose color
 Choose files
 Choose files or drop them here
 Choose resources
@@ -37,11 +39,16 @@ Close
 Close dialog
 Close drawer
 Close list
+Close panel
+Close tab
 Code
 Code tools
 Collapse
+Color value
 Column menu
+Column options
 Confirm
+Connect nodes
 Connection
 Contains
 Content
@@ -50,7 +57,10 @@ Copy protected value
 Create Time
 Creator
 Current
+Current page selection
 DESC
+Data grid help
+Data table
 Database Type
 Date
 Date & Time
@@ -70,17 +80,22 @@ Direction
 Discard unsaved changes and reload data?
 Display Condition
 Double
+Double-click a cell or press F2 to edit. For text or numbers, press Enter to apply or Escape to cancel. Use Ctrl or Command with V to paste. The buttons beside the selection count edit or delete selected rows. To pin a column, open Column options and choose Edit Field. Click Save to keep changes.
+Drag across cells to select a range. Use the double-check button to select or clear all rows.
 Edit
 Edit Field
 Edit Row
 Edit Selected Rows
+Edit and save
 Edit card
 Edit column
 Edit edge
 Edit node
 End
 Ends with
+Enter a valid CSS color.
 Equals
+Expand
 Expand left
 Expand right
 Field
@@ -88,6 +103,7 @@ Field ID
 Field Name
 Field Type
 Filter
+Filter column
 Filters
 Finish
 Fit graph
@@ -96,16 +112,19 @@ Fixed Text (CHAR)
 Float
 Format
 Fullscreen
+Go
 Go back
+Go to page
+Graph editor
+Grid selection
 HTML preview
 Home
 Image preview
 Index
 Integer
 Invalid JSON
-Jump backward
-Jump forward
 Kanban
+Keyboard
 Label
 Label Off
 Label On
@@ -117,10 +136,16 @@ Loading
 Long Text
 Maximum file count reached.
 Memo
+Mindmap
 Month
 More
 More navigation
+More tools
+Move down
+Move to column
+Move up
 Multi Select
+Navigate and filter
 New card
 New column
 New item
@@ -147,8 +172,11 @@ Only
 Open
 Open branch
 Options
+Page
 Page settings
+Pages
 Pagination
+Panel tabs
 Per page
 Pin Column
 Placeholder
@@ -165,6 +193,7 @@ Protection
 Queued
 Reason
 Reason is required
+Records
 Regular expression, e.g. ^[A-Z].+$
 Remove
 Required
@@ -179,22 +208,25 @@ Row order
 Row {row}: {field} has an invalid format
 Row {row}: {field} is required
 Save
+Scroll to browse. Open Column options beside a column name to sort or filter.
 Search
 Search Mode
 Search hierarchy
 Search icons...
 Select All Rows
 Select Icon
+Select a destination node
 Select a result
 Select all / clear
 Select at least one resource.
+Select cells and rows
 Select item
 Select page
 Selected
 Semantics
 Settings
-Shift-click another node to connect
 Show list
+Side panel
 Single Select
 Some files exceed the allowed size or type.
 Some selected results are unavailable. Retry or remove them.
@@ -242,6 +274,7 @@ Upload failed
 Upload progress
 Upload service is not configured.
 Uploading
+Use arrow keys to move between cells and Shift with arrow keys to select a range. Use Ctrl or Command with C to copy.
 Validate
 Validate syntax
 Validating
@@ -264,6 +297,5 @@ items could not be removed
 new tag name
 please config .api or .request.url to auto submit
 preview
-selected
 sibling
 {field} has an invalid validation pattern

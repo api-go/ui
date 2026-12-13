@@ -96,3 +96,18 @@ cases:
     after:
       - script: "return !!subject.state.error"
       - event: { name: error, count: 1 }
+  - name: arrow navigation reveals an offscreen child
+    attributes: {id: subject, "$.state.data": testData.map}
+    actions:
+      - script: |
+          const press=key=>subject.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+          press('Home');
+          if(subject.state.selectedNodeId!=='root')throw Error('Expected root selection');
+          subject.canvas.setView({x:-1000});
+          press('ArrowRight');
+          const child=subject.querySelector('[data-node-id="child"]').getBoundingClientRect();
+          const viewport=subject.querySelector('.graph-viewport').getBoundingClientRect();
+          if(subject.state.selectedNodeId!=='child'||child.left<viewport.left||child.right>viewport.right)throw Error('Expected visible child selection');
+          press('ArrowLeft');
+    after:
+      - property: {path: subject.state.selectedNodeId, equals: root}

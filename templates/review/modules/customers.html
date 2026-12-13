@@ -1,0 +1,257 @@
+<script>
+  const preferenceActivityLabels = {
+    notifications: '{#接收本地示例通知#}',
+    signInAlerts: '{#登录提醒偏好#}'
+  }
+  const activityDetail = activity => activity.label === '{#保存账户设置#}'
+    ? preferenceActivityLabels[activity.detail] ?? activity.detail
+    : activity.detail
+const customerActivityPages = [
+  { id:'tasks', title:'{#任务与结果#}' },
+  { id:'history', title:'{#操作记录#}' }
+]
+const adminCustomerFields = [
+  {name:'name',label:'{#客户名称#}',type:'text',setting:{required:true}},
+  {name:'contact',label:'{#联系人#}',type:'text',setting:{required:true}},
+  {name:'email',label:'{#邮箱#}',type:'email',setting:{required:true}},
+  {name:'phone',label:'{#电话#}',type:'text'},
+  {name:'city',label:'{#城市#}',type:'select',options:['上海','杭州','深圳']},
+  {name:'status',label:'{#合作状态#}',type:'select',options:[{value:'待跟进',label:'{#待跟进#}'},{value:'合作中',label:'{#合作中#}'}]},
+  {name:'notes',label:'{#备注#}',type:'textarea',colspan:'full',setting:{rows:3}}
+]
+
+const adminCustomerActions = [
+  {id:'customer-import',title:'{#导入客户#}'},
+  {id:'customer-export',title:'{#导出客户#}'},
+  {id:'customer-create',title:'{#分步创建客户#}'},
+  {id:'customer-edit',title:'{#新建客户#}',primary:true}
+]
+const adminNewCustomerAction=adminCustomerActions.find(action=>action.primary)
+const showingCustomerRecord = () => adminPage()==='customer-record' || adminPage()==='customer-edit'&&Hash.adminReturn==='customer-record'
+async function openCustomerTask(id) {
+  if (await adminGo({adminPage:'task-detail',adminTask:id})) document.getElementById('customer-task-title')?.focus()
+}
+async function returnToCustomerTasks() {
+  const taskId = Hash.adminTask
+  if (await adminGo({adminPage:'tasks'})) {
+    requestAnimationFrame(() => {
+      (document.getElementById('customer-task-' + taskId) ?? document.getElementById('customer-activity-title'))?.focus()
+    })
+  }
+}
+async function adminOpenCustomerAction(action){
+  if(admin_state.customerAction||!await adminDiscard()||admin_state.customerAction)return false
+  admin_state.error=''
+  admin_state.notice=''
+  admin_state.customerActionMessage=''
+  admin_state.customerActionStep=0
+  admin_state.customerAction=action
+  adminPrepareCustomer()
+  if (customerCategory() !== 'all') admin_state.customerDraft.city = customerCategory()
+  admin_state.customerActionOpen=true
+  return true
+}
+function adminClearCustomerAction(){
+  if(!admin_state.customerAction)return
+  const key=admin_state.customerAction.id==='customer-import'?'AdminImport':'AdminCustomer'
+  State.changes[key]=false
+  if(key==='AdminImport')admin_state.importDraft=adminEmptyImport()
+  admin_state.customerAction=null
+  admin_state.customerActionOpen=false
+}
+function adminCloseCustomerAction(){
+  if(!admin_state.saving)globalThis.adminCustomerModal?.hide(true)
+}
+
+async function reviewDeleteCustomers(ids) {
+  if (!ids.length || !await Dialog.confirm(ids.length+' {#位客户#}', {type:'danger',title:'{#删除选中的示例客户？#}'})) return
+  if (await adminCommit(data => {
+    data.customers = data.customers.filter(item => !ids.includes(item.id))
+  }, '{#移除客户#}', String(ids.length))) customerList.clearSelection()
+}
+
+  const customerCategories = [
+    {id:'all',label:'{#全部客户#}',icon:'people'},
+    ...customerCities.map(city=>({id:city,label:city,icon:'geo-alt'}))
+  ]
+  async function selectCustomerCategory(event) {
+    const selected=customerCategory()
+    const category=event.detail.item.id
+    event.currentTarget.state.selectedItem=selected
+    const query=admin_state.customerSource.query()
+    if(category!==selected){
+      query.page=1
+      if(category==='all')delete query.filters.city
+      else query.filters.city=category
+    }
+    if(await adminGo({adminPage:'customers',adminCustomers:query,customerCategory:null})) customerPanel.close()
+  }
+  const customerColumns = [
+    { name: 'name', label: '{#客户#}' },
+    { name: 'status', label: '{#合作状态#}', format: value => '{#' + value + '#}' },
+    { name: 'city', label: '{#城市#}' },
+    { name: 'contact', label: '{#联系人#}' },
+    { name: 'email', label: '{#邮箱#}' }
+  ]
+</script>
+<LeftPanel id="customerPanel" toggle-in="topNav" $if="!showingCustomerRecord()">
+  <div slot="content" class="d-flex flex-column overflow-hidden">
+    <List class="flex-fill" auto-select iconfield="icon" $.state.list="customerCategories" $.state.selectedItem="customerCategory()" $onitemclick="selectCustomerCategory(event)"></List>
+    <Toolbar class="ui-toolbar-footer border-top"><template slot="tools">
+      <button class="btn btn-sm btn-link text-nowrap" data-toolbar-item type="button" $each="customerActivityPages" as="route" key="id"
+        $aria-current="route.id===(adminPage()==='task-detail'?'tasks':adminPage())?'page':null"
+        $class="route.id===(adminPage()==='task-detail'?'tasks':adminPage())?'bg-body-secondary text-primary-emphasis fw-semibold':'text-body-secondary'"
+        $onclick="adminGo({adminPage:route.id});customerPanel.close()" $text="route.title"></button>
+    </template></Toolbar>
+  </div>
+</LeftPanel>
+<section class="d-flex flex-column flex-fill overflow-hidden w-100">
+  <View class="d-flex flex-fill overflow-hidden" file="customer-record.html" $if="showingCustomerRecord()"></View>
+  <PagedList id="customerList" class="flex-fill" height="100%" view="table" freeze-first searchable search-on-enter sortable selectable $if="!showingCustomerRecord()&&['customers','customer-detail','customer-edit'].includes(adminPage())" $.source="admin_state.customerSource" $.state.filterfields="admin_state.customerSource.filterfields.filter(field=>field.name!=='city')" $.state.columns="customerColumns" $.state.sortoptions="[{value:'name',label:'{#名称升序#}'},{value:'-name',label:'{#名称降序#}'}]" $.state.rowaction="{label:'{#编辑客户#}',icon:'pencil'}" $onrowaction="adminGo({adminPage:'customer-edit',adminId:event.detail.item.id,adminReturn:'customers'})" $onitemclick="adminOpenCustomer(event.detail.item.id)">
+    <template slot="toolbar-actions">
+      <button class="btn btn-sm btn-primary" type="button" aria-label="{#新建客户#}" title="{#新建客户#}" $onclick="adminOpenCustomerAction(adminNewCustomerAction)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-link text-body-secondary" id="customerActionMenu" type="button" aria-label="{#更多客户操作#}" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+        <div class="dropdown-menu dropdown-menu-end">
+          <button class="dropdown-item" type="button" $each="adminCustomerActions.filter(action=>!action.primary)" as="action" $onclick="customerActionMenu.focus();adminOpenCustomerAction(action)" $text="action.title"></button>
+        </div>
+      </div>
+    </template>
+    <template slot="selection-actions">
+      <button class="btn btn-sm btn-link text-nowrap" type="button" $disabled="!customerList.state.selection.length||admin_state.saving" $onclick="adminBulkCustomersWithResult(customerList.state.selection)">{#完成跟进#}</button>
+      <button class="btn btn-sm btn-link text-danger-emphasis" type="button" aria-label="{#删除选中客户#}" title="{#删除选中客户#}" $disabled="!customerList.state.selection.length||admin_state.saving" $onclick="reviewDeleteCustomers([...customerList.state.selection])"><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </template>
+  </PagedList>
+  <Modal id="reviewCustomerRecord" guard-dirty max-width="720px" $.state.title="adminPage()==='customer-edit'?'{#编辑客户#}':adminCustomer()?.name||'{#客户详情#}'" $if="['customer-detail','customer-edit'].includes(adminPage())" $onload="reviewCustomerRecord.show()" $onchange="if(event.detail===false&&['customer-detail','customer-edit'].includes(adminPage()))Hash.go({adminPage:showingCustomerRecord()?'customer-record':'customers',adminId:showingCustomerRecord()?Hash.adminId:null,adminReturn:null})">
+    <div slot="body">
+      <dl class="row g-3" $if="adminPage()==='customer-detail'&&adminCustomer()">
+        <div class="col-6" $each="adminCustomerFields" as="field" key="name">
+          <dt class="small text-body-secondary" $text="field.label"></dt>
+          <dd class="mb-0 text-break" $text="adminCustomer()[field.name]||'—'"></dd>
+        </div>
+      </dl>
+      <template $if="adminPage()==='customer-edit'&&adminCustomer()">
+        <AutoForm form-id="customer-edit-form" columns="2" nobutton data-changebind-scope .changebind="AdminCustomer" $.state.data="admin_state.customerDraft" $.state.schema="adminCustomerFields" $.validator="adminValidateCustomer" $onsubmit="adminSaveCustomer(event)"></AutoForm>
+      </template>
+      <p class="text-body-secondary" $if="!adminCustomer()">{#客户不存在#}</p>
+    </div>
+    <div slot="footer" class="d-flex flex-wrap justify-content-end gap-2">
+      <template $if="adminPage()==='customer-edit'&&adminCustomer()">
+        <button class="btn btn-link text-body-secondary" type="button" $onclick="if(showingCustomerRecord())adminDiscard().then(approved=>{if(approved)reviewCustomerRecord.hide(true)});else adminGo({adminPage:Hash.adminReturn||'customer-detail',adminId:Hash.adminReturn==='customers'?null:Hash.adminId})">{#取消编辑#}</button>
+        <button class="btn btn-primary fw-semibold" type="submit" form="customer-edit-form" $disabled="admin_state.saving">{#保存客户#}</button>
+      </template>
+      <button class="btn btn-link" type="button" $if="adminPage()==='customer-detail'&&adminCustomer()" $onclick="adminGo({adminPage:'customer-record',adminId:Hash.adminId})">{#打开完整档案#}</button>
+      <button class="btn btn-primary" type="button" $if="adminPage()==='customer-detail'&&adminCustomer()" $onclick="adminGo({adminPage:'customer-edit',adminId:Hash.adminId})">{#编辑客户#}</button>
+    </div>
+  </Modal>
+  <section class="d-flex flex-column flex-fill overflow-hidden" $if="['tasks','task-detail','history'].includes(adminPage())">
+    <Toolbar $if="adminPage()==='task-detail'">
+      <button slot="tools" class="btn btn-sm btn-link px-0" type="button" $onclick="returnToCustomerTasks()">{#返回任务列表#}</button>
+    </Toolbar>
+    <div class="flex-fill overflow-auto p-3">
+      <h1 id="customer-activity-title" tabindex="-1" class="h5 mb-3" $if="adminPage()!=='task-detail'" $text="customerActivityPages.find(route=>route.id===adminPage())?.title"></h1>
+      <template $if="adminPage()==='tasks'">
+        <div class="list-group list-group-flush">
+          <button class="list-group-item list-group-item-action d-flex flex-wrap align-items-baseline justify-content-between gap-1" type="button" $each="adminTasks()" as="task" key="id" $id="'customer-task-'+task.id" $onclick="openCustomerTask(task.id)">
+            <span class="text-break" $text="task.label"></span>
+            <time class="small text-body-secondary" $datetime="task.time" $text="adminDate(task.time)"></time>
+          </button>
+        </div>
+        <p class="text-body-secondary" $if="!adminTasks().length">{#暂无任务#}</p>
+      </template>
+      <template $if="adminPage()==='task-detail'">
+        <h1 id="customer-task-title" tabindex="-1" class="h5 text-break" $text="adminTask()?.label||'{#任务不存在#}'"></h1>
+        <p class="text-body-secondary" $if="adminTask()" $text="adminTask().count+' {#项完成#}'"></p>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item text-break" $each="adminTask()?.rows||[]" as="row" $text="[row.name||row.id,row.message].filter(Boolean).join(' · ')"></li>
+        </ul>
+      </template>
+      <ol class="list-group list-group-flush" $if="adminPage()==='history'">
+        <li class="list-group-item text-break" $each="adminHistory()" as="activity" key="id">
+          <strong $text="activity.label"></strong><p class="mb-1" $text="activityDetail(activity)"></p><time class="small text-body-secondary" $text="adminDate(activity.time)"></time>
+        </li>
+      </ol>
+    </div>
+  </section>
+  <p class="p-3 text-body-secondary" $if="!['customers','customer-detail','customer-edit','customer-record','tasks','task-detail','history'].includes(adminPage())">{#页面不存在#}</p>
+</section>
+
+<Modal id="adminCustomerModal" guard-dirty width="min(94vw, 760px)" $bind="admin_state.customerActionOpen" $.state.title="admin_state.customerAction?.title" $onchange="if(event.detail===false)adminClearCustomerAction()" $ondismissblocked="admin_state.customerActionMessage='{#如需放弃正在进行的操作，请选择取消。#}'">
+  <div slot="body">
+    <p class="text-danger" role="alert" $if="admin_state.error" $text="admin_state.error"></p>
+    <template $if="['customer-edit','customer-create'].includes(adminCustomerOperation())&&admin_state.customerAction">
+      <h2 class="h6 mb-3" $if="adminCustomerOperation()==='customer-create'" $text="adminCreateSteps[adminCreateStep()]"></h2>
+      <template $each="admin_state.customerActionStep<2?[admin_state.customerActionStep]:[]" as="step" key="step">
+        <AutoForm form-id="customer-task-form" columns="2" nobutton data-changebind-scope .changebind="AdminCustomer" $.state.data="admin_state.customerDraft" $.state.schema="adminCustomerOperation()==='customer-create'?adminCreateFields(step):adminCustomerFields" $.validator="adminCustomerOperation()==='customer-create'&&step===1?()=>({}):adminValidateCustomer" $onsubmit="if(adminCustomerOperation()==='customer-create'){event.preventDefault();admin_state.customerActionStep++}else adminSaveCustomer(event)"></AutoForm>
+      </template>
+      <dl class="row g-2" $if="adminCustomerOperation()==='customer-create'&&adminCreateStep()===2">
+        <div class="col-6" $each="adminCustomerFields" as="field" key="name">
+          <dt class="small text-body-secondary" $text="field.label"></dt><dd $text="admin_state.customerDraft[field.name]||'—'"></dd>
+        </div>
+      </dl>
+    </template>
+    <template $if="admin_state.customerAction?.id==='customer-import'">
+      <h2 id="customer-import-step" tabindex="-1" class="h6 mb-3" $text="adminImportSteps[adminImportStep()]"></h2>
+      <p class="text-danger" role="alert" $if="admin_state.importDraft.error" $text="admin_state.importDraft.error"></p>
+      <div $if="adminImportStep()===0">
+        <label class="form-label" for="reviewImportFile">{#JSON 文件#}</label>
+        <input class="form-control" id="reviewImportFile" type="file" accept=".json,application/json" $onchange="adminImportFile(event.target.files[0])">
+        <button class="btn btn-link px-0" type="button" $onclick="adminDownloadImportSample()">{#下载示例文件#}</button>
+      </div>
+      <div class="row g-2" $if="adminImportStep()===1">
+        <label class="col-6" $each="adminImportFields" as="field" key="name">
+          <span class="small" $text="field.label"></span>
+          <select class="form-select" $bind="admin_state.importDraft.mapping[field.name]">
+            <option value="">{#不映射#}</option><option $each="admin_state.importDraft.columns" as="column" $value="column" $text="column"></option>
+          </select>
+        </label>
+      </div>
+      <div $if="adminImportStep()===2">
+        <fieldset class="border-bottom py-2" $each="admin_state.importDraft.rows" as="row" key="line">
+          <legend class="float-none fs-6 text-break"><label><input class="form-check-input me-2" type="checkbox" $bind="row.include" $onchange="adminImportChanged()"><span $text="row.name||row.line"></span></label></legend>
+          <div class="row g-2" $if="row.include">
+            <label class="col-12 col-sm-6" $each="adminImportFields" as="field" key="name">
+              <span class="small" $text="field.label"></span>
+              <input class="form-control form-control-sm" $class="row.issues?.[field.name]?'is-invalid':''" $aria-invalid="String(!!row.issues?.[field.name])" $aria-describedby="'import-error-'+row.line+'-'+field.name" $bind="row[field.name]" $oninput="adminImportChanged()">
+              <span class="invalid-feedback" $id="'import-error-'+row.line+'-'+field.name" $text="row.issues?.[field.name]||''"></span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+      <p $if="adminImportStep()===3" $text="adminImportSelected().length+' {#位客户待导入#}'"></p>
+    </template>
+    <template $if="admin_state.customerAction?.id==='customer-export'">
+      <label class="form-label" for="reviewExportScope">{#数据范围#}</label>
+      <select id="reviewExportScope" data-no-dirty class="form-select mb-3" $bind="admin_state.exportDraft.scope">
+        <option value="page">{#当前页#}</option><option value="all">{#全部客户#}</option>
+      </select>
+      <p class="small text-body-secondary" role="status" $text="adminExportRows().length+' {#位客户待导出#}'"></p>
+      <fieldset>
+        <legend class="fs-6">{#导出字段#}</legend>
+        <div class="row row-cols-2 row-cols-sm-3 g-2">
+          <div class="col" $each="adminImportFields" as="field" key="name">
+            <label class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" data-no-dirty $.checked="admin_state.exportDraft.fields.includes(field.name)" $onchange="admin_state.exportDraft.fields=event.target.checked?[...admin_state.exportDraft.fields,field.name]:admin_state.exportDraft.fields.filter(name=>name!==field.name)">
+              <span $text="field.label"></span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+    </template>
+  </div>
+  <div slot="footer" class="d-flex flex-wrap justify-content-end align-items-center gap-1 gap-sm-2">
+    <span class="small text-body-secondary w-100" role="status" $if="admin_state.customerActionMessage" $text="admin_state.customerActionMessage"></span>
+    <button class="btn btn-link text-body-secondary px-2 px-sm-3" type="button" $disabled="admin_state.saving" $onclick="adminCloseCustomerAction()">{#取消#}</button>
+    <template $if="['customer-edit','customer-create'].includes(adminCustomerOperation())&&admin_state.customerAction">
+        <button class="btn btn-link" type="button" $if="adminCustomerOperation()==='customer-create'&&adminCreateStep()>0" $onclick="admin_state.customerActionStep--">{#上一步#}</button>
+        <button class="btn btn-primary" type="submit" form="customer-task-form" $if="adminCustomerOperation()==='customer-edit'||adminCreateStep()<2" $disabled="admin_state.saving" $text="adminCustomerOperation()==='customer-create'?'{#下一步#}':'{#保存客户#}'"></button>
+        <button class="btn btn-primary" type="button" $if="adminCustomerOperation()==='customer-create'&&adminCreateStep()===2" $disabled="admin_state.saving" $onclick="adminCreateFinish()">{#确认创建#}</button>
+    </template>
+    <template $if="admin_state.customerAction?.id==='customer-import'&&adminImportStep()>0">
+        <button class="btn btn-link" type="button" $onclick="adminImportMove(adminImportStep()-1)">{#上一步#}</button>
+        <button class="btn btn-primary" type="button" $if="adminImportStep()<3" $disabled="adminImportStep()===1?!adminImportColumnsValid():!adminImportSelected().length||adminImportInvalid().length>0" $onclick="adminImportMove(adminImportStep()+1)">{#下一步#}</button>
+        <button class="btn btn-primary" type="button" $if="adminImportStep()===3" $disabled="admin_state.saving" $onclick="adminImportFinish()">{#确认导入#}</button>
+    </template>
+    <button class="btn btn-primary" type="button" $if="admin_state.customerAction?.id==='customer-export'" $disabled="!admin_state.exportDraft.fields.length||!adminExportRows().length" $onclick="adminExport()">{#导出 JSON#}</button>
+  </div>
+</Modal>

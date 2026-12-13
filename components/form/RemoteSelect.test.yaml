@@ -102,13 +102,15 @@ cases:
     attributes: {id: subject, multiple: true}
     actions:
       - call: {method: choose, args: [{id: a, name: Alpha}]}
-      - script: "subject.load=async()=>{throw Error('fixture')};await subject.search('Beta');return true"
+      - script: "subject.load=async()=>{throw Error('fixture')};subject.state.query='Beta';await subject.search();return true"
       - wait: 30
       - script: "return !!subject.querySelector('[role=alert]') && subject.value[0]==='a'"
-      - script: "subject.load=lookupFixture;await subject.retry();return true"
+      - script: "subject.load=lookupFixture;return true"
+      - click: '#subject [role=alert] button'
       - wait: 30
     after:
       - property: {path: subject.state.error, equals: ''}
+      - script: "const input=subject.querySelector('[role=combobox]');return input===document.activeElement&&input.value==='Beta'&&input.getAttribute('aria-expanded')==='true'"
       - property: {path: subject.value, equals: [a]}
   - name: unavailable selected IDs remain removable and resolve retry works
     attributes: {id: subject}

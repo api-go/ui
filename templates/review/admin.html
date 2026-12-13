@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN" $lang="Cookie.language" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title $text="State.brand.label">管理系统</title>
+  <script src="../../ui.js" components="Nav,View,LeftPanel,Toolbar,List,PageHeader,PagedList,Modal,AutoForm,Toast,DataGrid,Chart,RequestState"></script>
+  <script src="translations.js"></script>
+  <script>
+    Hash.adminPage ??= 'home'
+    if (['orders','order-detail'].includes(Hash.adminPage)) Hash.go({adminPage:'customers',adminId:null})
+    if (Hash.adminPage==='forms') Hash.adminPage='login'
+  </script>
+  <script src="data/fixtures.js"></script>
+  <script src="app.js"></script>
+  <script src="workflows.js"></script>
+  <script>
+    LocalStorage.reviewTheme ??= 'steady'
+    Bootstrap.config({ bindTheme: [LocalStorage, 'reviewTheme'], bindDarkMode: [LocalStorage, 'darkMode'] })
+    State.brand = { icon: 'columns-gap', label: '{#工作台#}' }
+    State.nav = [
+      { type: 'button', name: 'home', label: '{#仪表盘#}', icon: 'grid' },
+      { type: 'button', name: 'customers', label: '{#增删改查#}', icon: 'people' },
+      { type: 'button', name: 'grid', label: '{#数据表格#}', icon: 'table' },
+      { type: 'button', name: 'login', label: '{#登录#}', icon: 'box-arrow-in-right' },
+      { type: 'button', name: 'states', label: '{#状态与恢复#}', icon: 'activity' },
+      { type: 'button', name: 'profile', label: '{#账户设置#}', icon: 'person-gear' },
+      { type: 'fill' }, {
+        type: 'dropdown', icon: 'sliders2', caret: false, keepVisible: true,
+        name: '{#显示设置#}',
+        items: [
+          { type: 'switch', name: 'darkMode', label: '{#深色模式#}', bind: LocalStorage },
+          { name: 'reviewTheme', label: '{#主题#}', bind: LocalStorage, fallback: 'steady', options: [
+            { value: 'steady', label: '{#沉稳#}' },
+            { value: 'clean', label: '{#清爽#}' },
+            { value: 'soft', label: '{#柔和#}' },
+            { value: 'cool', label: '{#冷调#}' }
+          ] },
+          { name: 'language', label: '{#语言#}', bind: Cookie, options: [
+            { value: 'zh-CN', label: '简体中文' }, { value: 'en', label: 'English' }
+          ] },
+          { name: 'reviewDensity', label: '{#密度#}', bind: LocalStorage, fallback: 'default', options: [
+            { value: 'sm', label: '{#紧凑#}' },
+            { value: 'default', label: '{#默认#}' },
+            { value: 'lg', label: '{#宽松#}' }
+          ] }
+        ]
+      }
+    ]
+    admin_state.__watch('notice', message => { if (message) Toast.show(message, { type: 'success', buttons: [] }) })
+    admin_state.__watch('error', message => { if (message && !admin_state.customerAction) Toast.show(message, { type: 'danger', buttons: [] }) })
+  </script>
+</head>
+<body class="d-flex flex-column vh-100 overflow-hidden" $class="LocalStorage.reviewDensity==='sm'?'ui-sm':LocalStorage.reviewDensity==='lg'?'ui-lg':''">
+  <header class="d-flex align-items-center px-2 border-bottom flex-shrink-0">
+    <Nav id="topNav" icons-on-small class="flex-fill" $.state.brand="State.brand" $.state.list="State.nav" .changebind="*" $.state.value="State.nav.some(item=>item.name===adminNavPage())?adminNavPage():adminPage()==='missing'?null:'customers'" $onchange="adminGo({adminPage:event.detail},true)"></Nav>
+  </header>
+  <main id="adminMain" class="d-flex flex-fill overflow-hidden" tabindex="-1">
+    <View class="d-flex flex-fill overflow-hidden" file="modules/dashboard.html" $if="adminPage()==='home'"></View>
+    <View class="d-flex flex-fill overflow-hidden" file="modules/customers.html" $if="!['home','grid','login','states','profile','missing'].includes(adminNavPage())"></View>
+    <View class="d-flex flex-fill overflow-hidden" file="modules/grid.html" $if="adminPage()==='grid'"></View>
+    <View class="d-flex flex-fill overflow-hidden" file="modules/login.html" $if="adminPage()==='login'"></View>
+    <View class="d-flex flex-fill overflow-hidden" file="modules/states.html" $if="['states','missing'].includes(adminPage())"></View>
+    <View class="d-flex flex-fill overflow-hidden" file="modules/account.html" $if="adminPage()==='profile'"></View>
+  </main>
+</body>
+</html>

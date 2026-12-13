@@ -108,3 +108,20 @@ cases:
       - event: { name: tabclose, count: 1, last: { id: document } }
       - event: { name: statechange, count: 3 }
       - script: "return subject.querySelector('[data-panel-tab=document] input').isConnected"
+  - name: keyboard reveals a selected tab in a horizontally overflowing strip
+    attributes:
+      id: subject
+      style: 'width:300px'
+      "$.state.tabs": "['Overview','Equipment check','Participant list','Network check'].map((label,i)=>({id:String(i),label}))"
+      "$.state.open": "true"
+    actions:
+      - script: |
+          const list=subject.querySelector('[role=tablist]')
+          const first=list.querySelector('[role=tab]')
+          first.focus()
+          first.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}))
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+          const active=list.querySelector('[aria-selected=true]')
+          const visible=list.getBoundingClientRect(), item=active.parentElement.getBoundingClientRect()
+          return subject.state.active==='3' && document.activeElement===active &&
+            list.scrollWidth>list.clientWidth && item.right<=visible.right+1 && item.left>=visible.left-1

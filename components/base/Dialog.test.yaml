@@ -72,6 +72,16 @@ cases:
           subject.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))
           if(subject.result!==0 || hidden!==2) throw new Error('Escape failed')
     after: []
+  - name: default Enter cancels a danger confirmation
+    attributes: { id: subject }
+    actions:
+      - script: |
+          const result = Dialog.confirm('Delete demo records?', {type:'danger'})
+          const dialog = [...document.querySelectorAll('Dialog')].at(-1)
+          await new Promise(resolve => dialog.addEventListener('shown.bs.modal',resolve,{once:true}))
+          if (document.activeElement !== dialog.querySelector('.modal-footer button')) throw new Error('Expected initial focus on Cancel')
+          dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+          if (await result !== false) throw new Error('Default Enter must cancel')
   - name: early confirmation completes the real modal lifecycle
     covers: [methods.Dialog.confirm]
     attributes: { id: subject }

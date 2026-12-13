@@ -13,6 +13,25 @@ init:
       testData.cards=ListDataSource.create({items:rich,pagesize:10});testData.document=ListDataSource.create({items:rich,pagesize:35});
       testData.draft=NewState({status:''});testData.header=ListDataSource.create({items:rich,pagesize:10});
 cases:
+  - name: frozen end action emits the clicked record
+    attributes: {id: subject, view: table, freeze-first: true, "$.source": testData.plain, "$.state.columns": testData.richColumns, "$.state.rowaction": "{label:'Edit record',icon:'pencil'}"}
+    before:
+      - script: "subject.addEventListener('rowaction', event=>testData.edited=event.detail.item.id, {once:true})"
+    actions:
+      - click: '#subject tbody button[aria-label="Edit record: Record 1"]'
+    after:
+      - event: {name: rowaction, count: 1}
+      - script: "const cell=subject.querySelector('tbody .paged-list-row-action');return testData.edited===1&&getComputedStyle(cell).position==='sticky'&&getComputedStyle(cell).insetInlineEnd==='0px'"
+  - name: frozen table toolbar and wide selection target
+    attributes: {id: subject, view: table, freeze-first: true, search-on-enter: true, selectable: true, searchable: true, style: "width:290px", "$.source": testData.rich, "$.state.columns": testData.richColumns}
+    slots:
+      toolbar-actions: '<button type="button">Create</button>'
+    before:
+      - script: "const form=subject.querySelector('form');return form.querySelector('[type=submit]').classList.contains('visually-hidden')&&subject.querySelector('.paged-list-actions').textContent.trim()==='Create'"
+    actions:
+      - click: '#subject tbody label'
+    after:
+      - script: "const cell=subject.querySelector('tbody th');return subject.state.selection[0]===1&&getComputedStyle(cell).position==='sticky'&&cell.querySelector('label').clientWidth>=40"
   - name: cards adapt to a narrow embedded host on a wide viewport
     attributes: { id: subject, view: cards, height: 24rem, style: 'width:360px;max-width:100%', "$.source": "ListDataSource.create({items:[{id:1,name:'Embedded card'},{id:2,name:'Second card'}]})" }
     before:
@@ -42,10 +61,10 @@ cases:
       - click: '#subject .paged-list-body input[type=checkbox]'
       - wait: 30
       - script: 'return subject.state.selection[0]===11 && subject.querySelector(".paged-list-body input").checked'
-      - click: '#subject input[aria-label="Select page"]'
+      - click: '#subject button[aria-label="Select page"]'
       - wait: 30
       - script: 'return subject.state.selection.length===10 && [...subject.querySelectorAll("input[type=checkbox]")].every(input=>input.checked)'
-      - click: '#subject input[aria-label="Select page"]'
+      - click: '#subject button[aria-label="Clear Selection"]'
       - wait: 30
       - script: 'return subject.state.selection.length===0 && [...subject.querySelectorAll("input[type=checkbox]")].every(input=>!input.checked)'
     after:
@@ -133,7 +152,7 @@ cases:
       "$.source": testData.plain
     before:
       - dom: {selector: '#subject .list-group-item', count: 10}
-      - dom: {selector: '#subject form', count: 0}
+      - dom: {selector: '#subject form[role=search]', count: 0}
       - dom: {selector: '#subject input[type=checkbox]', count: 0}
     actions:
       - click: '#subject Pagination button[aria-label=Next]'
@@ -164,7 +183,7 @@ cases:
     actions:
       - call: {method: toggle, args: [{id: 1}]}
       - wait: 30
-      - script: 'if(!subject.querySelector("input[aria-label=\"Select page\"]").indeterminate)throw new Error("Missing partial selection state")'
+      - script: 'if(!subject.querySelector("[aria-label=\"Current page selection\"] [role=status]").textContent.includes("1 / 10"))throw new Error("Missing partial selection count")'
       - call: {method: selectAll}
       - call: {method: clearSelection}
       - fill: {selector: '#subject input[type=search]', value: Record 2}

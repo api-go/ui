@@ -14,7 +14,7 @@ cases:
     actions:
       - script: subject._toggle()
       - fill: { selector: '#subject input', value: alarm }
-      - script: "subject._selectIcon('alarm')"
+      - click: '#subject button[aria-label="alarm"]'
     after:
       - data: { path: testData.icon, equals: alarm }
       - event: { name: change, count: 1, last: alarm }

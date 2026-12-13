@@ -5,6 +5,7 @@ dependencies: [Dialog, Disposer]
 purpose: Render horizontal or vertical navigation from declarative brand and item data.
 
 attributes:
+  icons-on-small: Hide labels of icon-backed top-level horizontal buttons below Bootstrap md; accessible names and overflow entries retain text.
   vertical:
     type: boolean
   orientation: 'Initial horizontal (default), vertical, rail or bar. All modes consume the same item data. state.orientation can change it without replacing the Nav.'
@@ -27,7 +28,7 @@ state:
 item_types:
   label: Non-clickable text.
   button: Selectable navigation item.
-  dropdown: Group of label, button, or switch items.
+  dropdown: Group of label, button, switch, options, or select items. Horizontal dropdowns and overflow support options and select with {name,label,bind,fallback,options:[{value,label}]}; An options array defaults to wrapping buttons. Use string values and bind to a reactive object for live selection updates.
   fill: Horizontal spacer item.
 
 events:
@@ -61,16 +62,21 @@ examples:
 rules:
   - 'Transparent surface by default; navigation fills the supplied region and does not impose its own panel background/border.'
   - 'Horizontal navigation remains one row. Items that do not fit the actual host move into More navigation; groups retain their labels/actions/switches. The same item objects, dirty guards and events are used in all modes. tools-end remains reserved and keyboard-reachable.'
-  - 'Rail hides visible text but retains accessible names/title; bar is intended for a small stable root-destination set. AppShell decides adaptive placement, while Nav renders the shared data.'
+  - 'Rail hides visible text but retains accessible names/title; bar is intended for a small stable root-destination set. The surrounding layout decides placement, while Nav renders the shared data.'
   - 'Horizontal dropdown action buttons use the action label (or name) as their accessible name; decorative icons are aria-hidden and buttons have type=button.'
   - 'Set closemenu:true on a dropdown button that navigates. Its accepted activation closes the containing horizontal menu; immediate preference controls keep their existing menu behavior. Cancelled change protection leaves it open.'
-  - 'Horizontal dropdowns accept caret: false for icon-only triggers and align: start for left-aligned menus. Defaults are caret: true and align: end.'
+  - 'Horizontal dropdowns accept caret: false for icon-only triggers and align: start for left-aligned menus. Defaults are caret: true and align: end. Menus size to content within viewport-safe bounds; width optionally requests a size within those bounds.'
   - 'Horizontal items without an icon keep their text label visible at every breakpoint. Icon-backed items may hide their label on narrow screens and retain an accessible name.'
+  - 'When a focused horizontal item folds, focus moves to More navigation. When the focused menu item is restored, focus follows it back to the bar.'
+  - 'Set keepVisible: true on a compact horizontal action that should stay in the bar when other items overflow.'
+  - 'When there is overflow, the current button stays visible if it fits alongside fixed actions and More navigation. Other entries keep their original order. If the current item cannot fit, More navigation reflects its active state.'
+  - 'A horizontal bar narrower than sixteen times its font size compacts icon spacing and shows only the brand icon when one is supplied. The Home button retains the brand name for assistive technology.'
+  - Bottom bars give destinations equal width. Labels can wrap, and narrow bars reduce horizontal padding before wrapping text.
   - 'Brand is optional and only renders when supplied. It remains a keyboard-accessible guarded Home action; reserve its width before overflowing navigation items.'
   - 'Bind `$bind="Hash.nav"` when the selected navigation item must survive a page refresh.'
   - 'Use `noselect: true` and nav for actions such as Logout, including buttons inside dropdowns: `$onnav="if(event.detail.name===''logout'') logout()"`. Use change only for selected-page state.'
   - 'Use the same `navItems` data for horizontal and vertical navigation when comparing layouts.'
-  - 'Selected items use the same neutral secondary surface in horizontal and vertical modes; selection must not depend on the application primary color.'
+  - 'Selected items use a neutral secondary surface; both orientations use theme emphasis text. Inactive links use secondary text, brand uses semibold emphasis, and item gaps inherit UI density.'
   - 'item.class applies equally to visible items and overflow-menu destinations. Bootstrap utilities may override the neutral surface: use bg-transparent text-body-emphasis for plain text website navigation; the current item retains font weight and aria-current.'
   - 'Change protection runs before selection and nav. Cancellation emits neither event. Confirmed local discard clears its source; `*` clears only State.changes entries strictly equal to true.'
 

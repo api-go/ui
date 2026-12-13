@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN" class="h-100" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>UI 模板验收</title>
+  <script src="../../ui.js" components="API,CodeEditor"></script>
+  <script>Bootstrap.config({ bindDarkMode: [LocalStorage, 'darkMode'] })</script>
+  <script src="preview.js" defer></script>
+</head>
+<body class="d-flex flex-column h-100 overflow-hidden bg-body-tertiary">
+  <header class="d-flex flex-wrap align-items-center gap-2 px-2 px-sm-3 px-lg-4 py-1 border-bottom bg-body-secondary">
+    <nav class="d-flex flex-wrap gap-2 gap-sm-3 me-auto" aria-label="模板目录">
+      <template $each="reviewSystems" as="system">
+        <a class="link-body-emphasis text-nowrap" $class="reviewSystem()?.id===system.id?'fw-semibold':'text-decoration-none'" $aria-current="reviewSystem()?.id===system.id?'page':null" $href="'#reviewSystem='+encodeURIComponent(JSON.stringify(system.id))" $text="system.label"></a>
+      </template>
+    </nav>
+    <div class="d-flex flex-shrink-0 ms-auto">
+      <button class="btn btn-link border-0 px-2 py-1 flex-shrink-0 text-body-emphasis" type="button" $title="State.reviewSource?'页面预览':'查看源码'" $aria-label="State.reviewSource?'页面预览':'查看源码'" $onclick="toggleReviewSource()"><i $class="State.reviewSource?'bi bi-window':'bi bi-code-slash'" aria-hidden="true"></i></button>
+      <button class="btn btn-link border-0 px-2 py-1 flex-shrink-0 text-body-emphasis" type="button" title="深色模式" aria-label="深色模式" $aria-pressed="String(!!LocalStorage.darkMode)" $onclick="toggleReviewTheme()"><i $class="LocalStorage.darkMode?'bi bi-moon-stars-fill':'bi bi-moon-stars'" aria-hidden="true"></i></button>
+    </div>
+  </header>
+  <main class="d-flex flex-column flex-grow-1 overflow-auto p-2 p-lg-3">
+    <div id="preview" $class="State.reviewSource?'d-none':''" class="d-flex flex-grow-1 gap-2 gap-xxl-3">
+      <section class="d-flex flex-column flex-fill overflow-hidden">
+        <iframe id="desktop" title="页面预览" class="w-100 flex-fill border-0 bg-body rounded"></iframe>
+      </section>
+      <section class="d-none d-xl-flex flex-column overflow-hidden">
+        <iframe id="mobile" width="390" title="移动预览" class="mw-100 flex-fill border-0 bg-body rounded"></iframe>
+      </section>
+    </div>
+    <section class="d-flex flex-column flex-fill overflow-hidden" $if="State.reviewSource" aria-label="原始源码">
+      <div id="reviewSourceTabs" class="nav nav-underline flex-nowrap flex-shrink-0 overflow-x-auto gap-2 mb-2" role="navigation" aria-label="源码文件">
+        <template $each="reviewSources()" as="item">
+          <button type="button" class="nav-link flex-shrink-0 text-nowrap px-1 py-1" $class="reviewSource().file===item.file?'active':''" $aria-pressed="String(reviewSource().file===item.file)" $onclick="if(reviewSource().file!==item.file){State.reviewCode='';State.reviewSourceFailed=false;State.reviewFile=item.file}" $text="item.label"></button>
+        </template>
+      </div>
+      <template $each="[reviewSource()]" as="source" key="file">
+        <API id="reviewSourceRequest" auto $.request.url="source.file" .request.responseType="text" .request.noui="true"
+          $onresponse="if(event.currentTarget.isConnected){State.reviewCode=event.detail.result;State.reviewSourceFailed=false}"
+          $onerror="if(event.currentTarget.isConnected)State.reviewSourceFailed=true"></API>
+      </template>
+      <div class="m-auto text-center" $if="State.reviewSourceFailed">
+        <p class="text-body-secondary mb-2" role="status">源码加载失败</p>
+        <button class="btn btn-link" type="button" $onclick="State.reviewSourceFailed=false;reviewSourceRequest.do().catch(()=>{})">重试</button>
+      </div>
+      <CodeEditor class="flex-fill rounded" $path="reviewSource().file" readonly wrap $class="State.reviewSourceFailed?'d-none':''" $.value="State.reviewCode||''"></CodeEditor>
+    </section>
+  </main>
+</body>
+</html>

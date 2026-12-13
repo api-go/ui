@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN" $lang="Cookie.language" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>{#组件示范#}</title>
+  <script src="../../ui.js" components="Nav,View,CodeEditor,PageHeader,FilterBar,ActionBar,ActionSheet,Drawer,SidePanel,SplitPane,CardGrid,Calendar,ImageViewer,DBTypeInput,ItemCollection,FileUpload,StepForm,TreeSelect,ResourcePicker,RemoteSelect,ColorPicker,DatePicker,IconPicker,TagsInput,GraphEditor,Kanban,Mindmap,MarkdownViewer"></script>
+  <script src="translations.js"></script>
+  <script>
+    LocalStorage.reviewTheme ??= 'steady'
+    Bootstrap.config({bindTheme:[LocalStorage,'reviewTheme'],bindDarkMode:[LocalStorage,'darkMode']})
+    const componentScenes = [
+      {type:'button',name:'form',label:'{#资料录入#}',icon:'ui-checks'},
+      {type:'button',name:'library',label:'{#素材管理#}',icon:'collection'},
+      {type:'button',name:'schedule',label:'{#日程#}',icon:'calendar3'},
+      {type:'button',name:'editor',label:'{#策划编辑#}',icon:'diagram-3'}
+    ]
+    if (!componentScenes.some(scene=>scene.name===Hash.componentScene)) Hash.componentScene='form'
+  </script>
+</head>
+<body class="vh-100 d-flex flex-column overflow-hidden" $class="'ui-'+(LocalStorage.reviewDensity || 'default')">
+  <header class="flex-shrink-0 border-bottom px-2"><Nav icons-on-small $.state.list="componentScenes" $bind="Hash.componentScene"></Nav></header>
+  <main class="d-flex flex-column flex-fill overflow-hidden">
+    <View class="d-flex flex-column flex-fill overflow-hidden" file="modules/component-form.html" $if="Hash.componentScene==='form'"></View>
+    <View class="d-flex flex-column flex-fill overflow-hidden" file="modules/component-library.html" $if="Hash.componentScene==='library'"></View>
+    <View class="d-flex flex-column flex-fill overflow-hidden" file="modules/component-schedule.html" $if="Hash.componentScene==='schedule'"></View>
+    <View class="d-flex flex-column flex-fill overflow-hidden" file="modules/component-editor.html" $if="Hash.componentScene==='editor'"></View>
+  </main>
+</body>
+</html>

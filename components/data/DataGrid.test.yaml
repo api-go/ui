@@ -27,6 +27,103 @@ init:
   - |
       for(let i=1;i<=1000;i++) testData.virtual.push({id:`r${i}`,name:`User ${i}`,age:i})
 cases:
+  - name: keyboard cell navigation and edit
+    attributes: { id: subject, editable: true, "$.state.fields": testData.fieldsEdit, "$.state.list": testData.rowsEdit }
+    before:
+      - dom: { selector: '#subject .dt-body-row', count: 2 }
+    actions:
+      - script: "subject.focus(); subject.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'F2',bubbles:true}))"
+      - wait: 50
+      - fill: { selector: '#subject .dt-editor-overlay input', value: Keyboard edited }
+      - script: "const input = subject.querySelector('.dt-editor-overlay input'); input.focus(); input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))"
+    after:
+      - script: "return subject.state.list[0].name === 'Keyboard edited'"
+      - script: "return document.activeElement.matches('#subject .dt-body-row .dt-cell')"
+  - name: keyboard keeps focused cells visible between frozen columns
+    attributes:
+      id: subject
+      style: "max-width:320px"
+      "$.state.fields": "[{id:'code',name:'code',settings:{pinned:'left',width:80}},{id:'name',name:'name',settings:{width:220}},{id:'amount',name:'amount',settings:{width:110}},{id:'status',name:'status',settings:{pinned:'right',width:70}}]"
+      "$.state.list": "[{id:'record',code:'01',name:'Ada',amount:36,status:'Ready'}]"
+    actions:
+      - script: |
+          const cells = subject.querySelector('.dt-body-row').children
+          const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true}))
+          cells[0].focus()
+          press('ArrowRight')
+          press('ArrowRight')
+          const amount = cells[2].getBoundingClientRect()
+          if (document.activeElement !== cells[2] || amount.right > cells[3].getBoundingClientRect().left + 1)
+            throw Error('The amount must be visible before the frozen right column')
+          press('ArrowLeft')
+          const leading = cells[1].getBoundingClientRect().left
+          if (document.activeElement !== cells[1] || Math.abs(leading - cells[0].getBoundingClientRect().right) > 1)
+            throw Error('The wide name must start after the frozen left column')
+  - name: bottom toolbar and contextual help
+    attributes: {id: subject, toolbar: bottom, help: 'Grid editing help', editable: true, "$.state.fields": testData.fields, "$.state.list": testData.rows}
+    before:
+      - script: "return subject.querySelector('.dt-toolbar').getBoundingClientRect().top>=subject.querySelector('.dt-main').getBoundingClientRect().bottom-1"
+    actions:
+      - click: '#subject .dt-toolbar button[aria-label="Data grid help"]'
+    after:
+      - script: "const dialog=document.querySelector('dialog.show');const visible=dialog?.textContent.includes('Grid editing help');dialog?.hide(true);return visible"
+  - name: built-in guide follows edit permissions
+    attributes: {id: subject, help: '', editable: true, "$.state.fields": testData.fields, "$.state.list": testData.rows}
+    actions:
+      - click: '#subject .dt-toolbar button[aria-label="Data grid help"]'
+      - script: |
+          const help = subject.querySelector('[data-grid-help]')
+          if (!help?.textContent.includes('Double-click a cell or press F2 to edit')) throw Error('Missing edit instructions')
+          subject.state.readonly = true
+          await new Promise(requestAnimationFrame)
+          if (help.textContent.includes('Double-click a cell or press F2 to edit') || !help.textContent.includes('Open Column options')) throw Error('Read-only guide must retain browsing instructions only')
+          help.hide()
+  - name: keyboard range selects only the covered rows
+    attributes: { id: subject, editable: true, "$.state.fields": testData.fields, "$.state.list": testData.virtual }
+    actions:
+      - script: |
+          const press = (key, shiftKey = false) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))
+          subject.focus()
+          press('ArrowRight')
+          press('ArrowDown')
+          press('ArrowDown', true)
+          press('ArrowDown', true)
+          if (subject.getSelectedRows().map(row => row.id).join(',') !== 'r2,r3,r4') throw Error('Shift+Down should extend from the starting cell')
+          press('ArrowUp', true)
+      - script: |
+          const modal = subject.querySelector('.datagrid-row-modal')
+          const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }))
+          subject.editSelectedRows()
+          await shown
+          const next = modal.querySelector('.modal-footer button:nth-of-type(2)')
+          if (!next || subject.state.rowFormPosition !== 0 || subject.state.rowFormTotal !== 2) throw Error('Editor must start at the first selected row')
+          next.focus()
+          next.click()
+          if (!next.disabled || subject.state.rowFormIndex !== 2 || !modal.contains(document.activeElement)) throw Error('Editor must stop at the last selected row and retain dialog focus')
+          const hidden = new Promise(resolve => modal.addEventListener('hidden.bs.modal', resolve, { once: true }))
+          modal.hide()
+          await hidden
+    after:
+      - property: { path: subject.state.selectedRowCount, equals: 2 }
+      - script: "return subject.getSelectedRows().map(row => row.id).join(',') === 'r2,r3'"
+  - name: compact row actions unfold using icon width
+    attributes: {id: subject, toolbar: bottom, editable: true, no-advanced: true, "$.state.fields": testData.fields, "$.state.list": testData.virtual}
+    actions:
+      - script: |
+          if (!matchMedia('(max-width: 1100px)').matches) return;
+          const group=subject.querySelector('.dt-toolbar-tools');
+          const edit=subject.querySelector('button[aria-label="Edit Selected Rows"]');
+          const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          subject.selectAllRows();
+          group.style.setProperty('flex', '0 0 135px', 'important');
+          await settle();
+          if (!edit.closest('.toolbar-overflow')) throw Error('Batch actions should fold in the narrower group');
+          group.style.setProperty('flex', '0 0 245px', 'important');
+          await settle();
+          if (!edit.closest('[data-toolbar-item]') || edit.closest('.toolbar-overflow')) throw Error('Batch actions should return when their icons fit');
+          group.style.removeProperty('flex');
+    after:
+      - property: {path: subject.state.list.length, equals: 1000}
   - name: header content area owns menu click and field drag
     attributes: { id: subject, editable: true, "$.state.fields": testData.fields, "$.state.list": testData.rows }
     slots: {}
@@ -85,6 +182,19 @@ cases:
     after:
       - dom: { selector: '#subject .dt-body-row', count: 1 }
       - script: "return gridQuery.filter[0].field==='name' && gridQuery.sort[0]==='name ASC'"
+  - name: column filter Enter applies and closes
+    attributes: { id: subject, "$.state.fields": testData.fieldsFilter, "$.state.list": testData.rowsFilter }
+    actions:
+      - click: '#subject .header-menu-btn'
+      - wait: 50
+      - fill: { selector: '#subject .dt-column-menu input[aria-label="Filter column"]', value: Ada }
+      - script: |
+          const input = subject.querySelector('.dt-column-menu input[aria-label="Filter column"]')
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    after:
+      - dom: { selector: '#subject .dt-body-row', count: 1 }
+      - property: { path: "subject.querySelector('.dt-column-menu').style.display", equals: none }
+      - dom: { selector: '#subject .header-menu-btn[aria-expanded=true]', count: 0 }
   - name: selection clear delete and remove event
     covers: [methods.deleteSelectedRow]
     attributes: { id: subject, editable: true, "$.state.fields": testData.fieldsDelete, "$.state.list": testData.rowsDelete }
@@ -203,3 +313,37 @@ cases:
       - dom: { selector: '#subject', containsText: API Ada }
       - dom: { selector: '#subject', containsText: Legacy Lin }
       - script: "return subject.state.list[0].name==='API Ada' && subject.state.list[0].updateTime===1000 && subject.state.list[1].name==='Legacy Lin'"
+
+  - name: enlarged text wraps the narrow bottom toolbar without overlapping controls
+    attributes: {id: subject, toolbar: bottom, help: '', editable: true, style: "max-width:320px", "$.state.fields": testData.fields, "$.state.list": testData.virtual}
+    after:
+      - script: |
+          const root = document.documentElement
+          const previousSize = root.style.fontSize
+          const settle = async () => {
+            for (let frame = 0; frame < 10; frame++) await new Promise(requestAnimationFrame)
+          }
+          try {
+            root.style.fontSize = '32px'
+            await settle()
+            const toolbar = subject.querySelector('.dt-toolbar')
+            const controls = [
+              toolbar.querySelector('[role="group"]'),
+              toolbar.querySelector('.toolbar-overflow:not([hidden]) > button'),
+              toolbar.querySelector('[aria-label="Data grid help"]'),
+              toolbar.querySelector('.btn-primary')
+            ]
+            const bounds = toolbar.getBoundingClientRect()
+            const boxes = controls.map(control => control.getBoundingClientRect())
+            const fits = boxes.every((box, index) =>
+              box.width > 0 && box.left >= bounds.left && box.right <= bounds.right + 1 &&
+              boxes.slice(index + 1).every(other =>
+                box.right <= other.left + 1 || other.right <= box.left + 1 ||
+                box.bottom <= other.top + 1 || other.bottom <= box.top + 1
+              )
+            )
+            if (!fits) throw Error(JSON.stringify({bounds, boxes, group:controls[0].parentElement.clientWidth, children:[...controls[0].parentElement.children].map(e=>[e.className,e.getBoundingClientRect().width])}))
+          } finally {
+            root.style.fontSize = previousSize
+            await settle()
+          }

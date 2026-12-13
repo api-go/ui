@@ -1,0 +1,65 @@
+<script>
+  const statusPages = {
+    '403': {title:'{#无权访问此页面#}'},
+    '404': {title:'{#页面不存在#}'},
+    '500': {title:'{#服务暂不可用#}',description:'{#未能加载客户概览，请重试。#}',retry:true}
+  }
+  const statusCode = () => adminPage()==='missing' ? '404' : Hash.demoState
+  const stateCases = [
+    { name:'ready', label:'{#加载成功#}' }, { name:'empty', label:'{#暂无数据#}' },
+    { name:'filtered', label:'{#筛选无结果#}' },
+    { name:'initial-failure', label:'{#首次加载失败#}' }, { name:'failure', label:'{#刷新失败#}' },
+    ...Object.keys(statusPages).map(name=>({name,label:name}))
+  ]
+  State.demoRead ??= NewState({ loading:false, error:'', empty:false, hasdata:false })
+  let readVersion = 0
+  async function loadDemoState(mode = Hash.demoState || 'ready') {
+    const ticket = ++readVersion
+    const read = State.demoRead
+    Object.assign(read,{loading:!Object.hasOwn(statusPages,mode),error:'',empty:false})
+    if (!read.loading) return
+    await new Promise(resolve=>setTimeout(resolve,450))
+    if (ticket !== readVersion) return
+    Object.assign(read,{
+      loading:false,
+      error:mode==='initial-failure'?'{#加载失败，请重试。#}':mode==='failure'?'{#刷新失败，请重试。#}':'',
+      empty:['empty','filtered'].includes(mode),
+      hasdata:mode==='failure'?read.hasdata:mode==='ready'
+    })
+  }
+  function resetDemoState() {
+    document.getElementById('demoStateSelect').focus()
+    Hash.demoState = 'ready'
+  }
+  Hash.__watch('demoState',()=>{if(adminPage()==='states')loadDemoState()})
+  Hash.__watch('adminPage',()=>{if(adminPage()==='states')loadDemoState();else readVersion++})
+  if (adminPage()==='states') loadDemoState()
+</script>
+<section class="container-lg overflow-auto py-3 py-md-4">
+  <h1 class="h4 mb-3">{#状态与恢复#}</h1>
+  <label class="form-label" for="demoStateSelect" $if="adminPage()==='states'">{#选择演示状态#}</label>
+  <select id="demoStateSelect" class="form-select w-auto" $if="adminPage()==='states'" $value="Hash.demoState||'ready'" $onchange="Hash.demoState=event.target.value">
+    <option $each="stateCases" $value="item.name" $.selected="item.name===(Hash.demoState||'ready')" $text="item.label"></option>
+  </select>
+  <div class="border rounded mt-3" $if="!Object.hasOwn(statusPages,statusCode())">
+    <Toolbar class="border-bottom"><strong slot="tools">{#客户概览#}</strong><button slot="actions" class="btn btn-sm btn-link" type="button" $onclick="loadDemoState()" $disabled="State.demoRead.loading">{#刷新#}</button></Toolbar>
+    <RequestState $.state.loading="State.demoRead.loading" $.state.error="State.demoRead.error" $.state.empty="State.demoRead.empty" $.state.hasdata="State.demoRead.hasdata" $onretry="resetDemoState()">
+      <div slot="content" class="p-3" $if="State.demoRead.hasdata">
+        <strong class="fs-3" $text="admin_state.data.customers.length"></strong><p class="mb-0 text-body-secondary">{#位客户#}</p>
+      </div>
+      <div slot="empty" class="p-3">
+        <p $text="Hash.demoState==='filtered'?'{#没有符合筛选条件的客户。#}':'{#这里还没有客户记录。#}'"></p>
+        <button class="btn btn-sm btn-primary" type="button" $onclick="if(Hash.demoState==='filtered')resetDemoState();else adminGo({adminPage:'customers'}).then(moved=>{if(moved)adminMain.focus()})" $text="Hash.demoState==='filtered'?'{#清除筛选#}':'{#前往客户管理#}'"></button>
+      </div>
+    </RequestState>
+  </div>
+  <section class="text-center py-5" $if="Object.hasOwn(statusPages,statusCode())">
+    <span class="display-5 fw-semibold" $text="statusCode()"></span>
+    <h2 class="h4 mt-2" $text="statusPages[statusCode()]?.title"></h2>
+    <p class="text-body-secondary" $if="statusPages[statusCode()]?.description" $text="statusPages[statusCode()]?.description"></p>
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+      <button class="btn btn-primary fw-semibold" type="button" $if="statusPages[statusCode()]?.retry" $onclick="resetDemoState()">{#重试#}</button>
+      <button class="btn btn-link" $class="statusPages[statusCode()]?.retry?'text-body-secondary':'fw-semibold text-primary-emphasis'" type="button" $onclick="adminGo({adminPage:'home'}).then(moved=>{if(moved)adminMain.focus()})">{#返回仪表盘#}</button>
+    </div>
+  </section>
+</section>

@@ -10,6 +10,8 @@ const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
   '.yaml': 'text/yaml'
 };
 const documentStore = new Map([
@@ -70,8 +72,9 @@ createServer(async (request, response) => {
     }
     return send(404, { 'Content-Type': 'application/json' }, JSON.stringify({ error: 'not found' }));
   }
-  const file = resolve(root, `.${normalize(pathname)}`);
-  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) {
+  const requestedPath = resolve(root, `.${normalize(pathname)}`);
+  const file = pathname.endsWith('/') ? resolve(requestedPath, 'index.html') : requestedPath;
+  if (!file.startsWith(root + '/') || !existsSync(file) || !statSync(file).isFile()) {
     response.writeHead(404).end();
     return;
   }

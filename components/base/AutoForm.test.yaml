@@ -42,6 +42,25 @@ testData:
     - { name: customValue, label: Explicit label, type: text, setting: { id: autoform-explicit-label-fixture } }
     - { name: conditionalValue, label: Conditional label, type: textarea, if: this.data.show, setting: { id: autoform-conditional-label-fixture } }
 cases:
+  - name: vertical switch aligns with its associated label
+    attributes: {id: subject, vertical: true, "$.state.data": "{alerts:false}", "$.state.schema": "[{name:'alerts',type:'switch',label:'Sign-in alerts'}]"}
+    before:
+      - script: |
+          const label = subject.querySelector('label.form-check-label')
+          const input = subject.querySelector('input[type="checkbox"]')
+          const a = label.getBoundingClientRect(), b = input.getBoundingClientRect()
+          return label.htmlFor === input.id && a.right < b.left && Math.abs((a.top+a.bottom)-(b.top+b.bottom)) < 2
+    actions:
+      - click: '#subject label.form-check-label'
+    after:
+      - property: {path: subject.data.alerts, equals: true}
+  - name: inline field button reads the form without submitting
+    attributes: {id: subject, vertical: true, "$.state.data": "{code:'123456'}", "$.state.schema": "[{name:'code',type:'text',label:'Code'},{name:'send',type:'button',appendTo:'code',label:()=> 'Send code',disabled:()=>false,action:data=>testData.sentCode=data.code}]"}
+    actions:
+      - click: '#subject [control-wrapper] button[type=button]'
+    after:
+      - event: {name: submit, count: 0}
+      - script: "const input=subject.querySelector('input[name=code]'),button=subject.querySelector('[control-wrapper] button[type=button]');if(testData.sentCode!=='123456')throw Error('Field action received '+testData.sentCode);return input.closest('[control-wrapper]')===button.closest('[control-wrapper]')"
   - name: entity selection composes scalar and array values through custom settings
     attributes: {id: subject, columns: '2'}
     actions:
@@ -156,6 +175,22 @@ cases:
       - script: "const label=subject.querySelector('.col-form-label').getBoundingClientRect(),control=subject.querySelector('.form-control').getBoundingClientRect(); return subject.clientWidth<576 ? label.bottom<=control.top+1 : Math.abs((label.top+label.height/2)-(control.top+control.height/2))<1"
     actions: []
     after: []
+  - name: full width native submit
+    attributes: { id: subject, vertical: true, submit-block: true, submitlabel: Sign in, "$.state.data": testData.profile, "$.state.schema": testData.compactSchema }
+    before:
+      - dom: { selector: '#subject form button[type=submit].w-100', text: Sign in }
+    actions:
+      - script: "subject.querySelector('button[type=submit]').click()"
+    after:
+      - event: { name: submit, count: 1 }
+  - name: native external submit targets an explicitly named form
+    attributes: { id: subject, form-id: external-form, nobutton: true, "$.state.data": testData.profile, "$.state.schema": testData.compactSchema }
+    before:
+      - dom: { selector: '#subject form#external-form', count: 1 }
+    actions:
+      - script: "const button = document.createElement('button'); button.type = 'submit'; button.setAttribute('form','external-form'); subject.after(button); button.click(); button.remove()"
+    after:
+      - event: { name: submit, count: 1 }
   - name: inline layout
     attributes: { id: subject, inline: true, "$.state.data": testData.profile, "$.state.schema": testData.compactSchema }
     slots: {}
@@ -368,6 +403,12 @@ cases:
       - property: {path: subject.state.errors.name, equals: Name already exists}
       - property: {path: subject.state.validating, equals: false}
       - dom: {selector: '#subject .invalid-feedback', text: Name already exists}
+      - script: |
+          const input=subject.querySelector('input[name="name"]');
+          const error=document.getElementById(input.getAttribute('aria-describedby'));
+          return input.getAttribute('aria-invalid')==='true'
+            && error?.textContent==='Name already exists'
+            && error.getBoundingClientRect().top>=input.getBoundingClientRect().bottom;
       - event: {name: revealfield, count: 2, last: {name: hidden}}
       - event: {name: submit, count: 0}
   - name: changed drafts and rejected validators cannot submit

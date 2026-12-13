@@ -88,6 +88,7 @@ interaction:
   - Trackpad/two-axis wheel scrolling pans the canvas. Dragging empty space also pans it.
   - Trackpad pinch and Ctrl/Command + wheel zoom around the pointer.
   - Tab creates a child; Enter creates a sibling. Delete/Backspace asks before deleting; hold Ctrl/Command to bypass confirmation.
+  - From the canvas, Home selects the root. Horizontal arrows navigate to the parent or first visible child in the branch direction. Vertical arrows move between siblings, and the canvas brings an offscreen destination into view.
   - Space opens a non-interactive content preview. While it is open, selecting another node updates the preview; press Space again, click blank canvas, or click outside the component to hide it.
   - The preview uses a translucent info-colored tooltip style so it remains visually distinct from document nodes.
   - Direction buttons update data.settings.direction. HTML layout attributes are only defaults for documents that omit settings.

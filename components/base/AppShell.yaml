@@ -1,23 +1,28 @@
 name: AppShell
 kind: component
+status: deprecated
 src: /ui/components/base/AppShell.js
-dependencies: [Disposer, SplitPane]
+dependencies: [Disposer, SplitPane, Nav]
 purpose: Bounded application shell with persistent navigation, top bar and a filling main region.
 attributes:
-  viewport: 'Opt in to 100dvh at the document root. Omit inside another bounded host.'
+  viewport: 'Explicitly use 100dvh. A direct child of body already uses 100dvh. Omit on shells embedded in bounded flex hosts.'
   navigation: 'adaptive opts into bottom destinations below600px, an icon rail at600–959px and a resizable sidebar at960px+. Default is sidebar with a drawer below600px. Decisions use shell width.'
 binding:
   behavior: 'Positive pixel width sets the preferred navigation width. User resize publishes change for LocalStorage binding; temporary rail/bottom modes do not overwrite it.'
 state:
+  nav: 'Optional Nav data. brand is shared by the header and narrow drawer. top and topValue supply the horizontal items and selection; list and value supply sidebar items and selection. An explicit slot overrides its corresponding default.'
   navOpen: 'Boolean, default false. Controls the narrow navigation drawer; wide navigation stays visible.'
   navwidth: 'Preferred navigation width, default240px. Bind the component to a durable width preference.'
   detail: 'Boolean, default false. Adaptive drill-down hides bottom root navigation while wide navigation stays available.'
   navigationMode: 'Read-only bottom, rail or sidebar derived from actual shell width.'
 events:
+  topnav: 'Accepted top Nav activation; detail follows Nav.nav.'
+  sidenav: 'Accepted side Nav activation; detail follows Nav.nav. A selected destination closes the narrow drawer.'
   change: 'Final user-resized navigation width in pixels.'
 methods:
   toggleNavigation: 'Toggle state.navOpen; navigation content remains mounted.'
 slots:
+  drawer-header: 'Optional narrow drawer branding passed to SplitPane. The close button remains component-owned.'
   header: 'Top bar brand, global tools or identity.'
   navigation: 'Application navigation. Prefer Nav bound to a namespaced Hash field.'
   content: 'Main workspace; a sole element fills the available region.'
@@ -25,8 +30,13 @@ rules:
   - Navigation uses SplitPane and its automatic Resizer/drawer. The shell does not reimplement sidebar lifecycle. Bind width to LocalStorage; the navigation View/Nav must fill its slot.
   - Adaptive placement moves the same navigation subtree and calls Nav[adaptive].setOrientation; it does not mount duplicate controls. Selection, routes and drafts stay owned by the host. Escape closes a drawer and returns focus to the shell toggle.
   - Owns no route, dirty guard, authorization or resource data. Bind Nav and resource components explicitly.
-  - viewport belongs only on the outer application shell, never on nested views.
+  - A direct child of body fills the document viewport automatically. A nested shell fills its bounded flex parent. Use viewport only to opt a shell into document viewport height explicitly.
 examples:
+  navigation_data: |
+    <script>
+      const navigation = {brand: {icon: 'grid', label: 'Operations'}, list: [{type: 'label', label: 'Workspace'}]}
+    </script>
+    <AppShell $.state.nav="navigation"></AppShell>
   shell: |
     <AppShell viewport>
       <span slot="header">Operations</span>

@@ -36,6 +36,22 @@ cases:
       - fill: {selector: '[name=qty]', value: '4'}
     after:
       - script: "return !subject.state.errors.a && subject.value[0].qty==4"
+  - name: move controls reorder and focus the moved row
+    covers: [attributes.reorder-controls]
+    attributes: {id: subject, reorder-controls: true, type: string, "$.value": testData.reorder.items}
+    slots:
+      item: '<template><span $text="item"></span></template>'
+    actions:
+      - click: '#subject [data-collection-row="1"] [data-collection-move="-1"]'
+      - script: |
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          if (subject.value.join(',') !== 'two,one') throw Error('Rows did not reorder')
+          if (!document.activeElement.matches('#subject [data-collection-row="0"] [data-collection-move="1"]')) throw Error('Focus must follow the moved row')
+      - click: '#subject [data-collection-row="0"] .item-collection-remove'
+      - click: '#subject [data-collection-row="0"] .item-collection-remove'
+      - script: |
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          if (subject.value.length || !document.activeElement.matches('#subject .item-collection-add')) throw Error('Empty collection must focus Add')
   - name: native and Sortable changes are not public array changes
     attributes: {id: subject, type: string, "$bind": testData.privateEvents.items}
     slots:

@@ -1,4 +1,39 @@
 cases:
+  - name: direct child of body uses viewport height without the attribute
+    attributes: { id: subject }
+    after:
+      - script: "const host=subject.parentElement;document.body.append(subject);const fills=!subject.hasAttribute('viewport')&&Math.abs(subject.clientHeight-innerHeight)<2;host.append(subject);return fills"
+  - name: one navigation model supplies list and brand to shell and drawer
+    covers: [state.nav, events.topnav, events.sidenav]
+    attributes: { id: subject, style: "width:390px;height:320px", "$.state.nav": "({brand:{icon:'grid',label:'Workspace'},top:[{type:'button',name:'home',label:'Home module'}],topValue:'home',list:[{type:'button',name:'records',label:'Records'}],value:'records'})" }
+    before:
+      - dom: { selector: '#subject header .nav-brand', text: Workspace }
+      - dom: { selector: '#subject aside .nav-brand', text: Workspace }
+      - dom: { selector: '#subject [data-shell-navigation]', containsText: Records }
+    actions:
+      - click: '#subject header button[aria-label="Home module"]'
+      - click: '#subject [data-shell-toggle]'
+      - script: "await new Promise(resolve=>setTimeout(resolve,450));subject.querySelector('[data-shell-navigation] button[aria-label=Records]').click()"
+    after:
+      - event: { name: topnav, count: 1 }
+      - event: { name: sidenav, count: 1 }
+      - property: { path: subject.state.navOpen, equals: false }
+  - name: narrow navigation added after shell initialization exposes the drawer toggle
+    attributes: { id: subject, style: "width:390px;height:300px" }
+    before:
+      - script: "return subject.querySelector('[data-shell-toggle]').hidden"
+    actions:
+      - script: "subject.querySelector('[data-shell-navigation]').append(document.createElement('button'));await new Promise(resolve=>setTimeout(resolve,100))"
+    after:
+      - script: "return subject.state.narrow&&!subject.querySelector('[data-shell-toggle]').hidden"
+  - name: optional drawer header precedes the native close control
+    covers: [slots.drawer-header]
+    attributes: { id: subject, style: "width:390px;height:320px" }
+    slots:
+      drawer-header: '<strong id="testDrawerBrand">Brand</strong>'
+      navigation: '<span>Navigation</span>'
+    before:
+      - script: "const brand=subject.querySelector('#testDrawerBrand'),close=subject.querySelector('.btn-close');return !!brand && !!close && Boolean(brand.compareDocumentPosition(close)&Node.DOCUMENT_POSITION_FOLLOWING)"
   - name: viewport shell and persistent navigation
     attributes: { id: subject, viewport: true }
     slots:

@@ -1,0 +1,22 @@
+<script>
+  Hash.sampleDay ??= '2026-12-13'
+  const sampleAppointments = [
+    {id:'brief',title:'{#活动简报#}',start:'2026-12-13'},
+    {id:'venue',title:'{#场地布置#}',start:'2026-12-13'},
+    {id:'guests',title:'{#参会名单确认#}',start:'2026-12-13'},
+    {id:'equipment',title:'{#设备与网络检查#}',start:'2026-12-13'},
+    {id:'review',title:'{#素材核对#}',start:'2026-12-16'}
+  ]
+</script>
+<section class="container-xl py-3 py-md-4 overflow-auto">
+  <PageHeader class="mb-3" heading="{#活动日程#}"></PageHeader>
+  <Calendar $.locale="Cookie.language||'zh-CN'" $bind="Hash.sampleDay" $.mode="Hash.sampleCalendarMode||'month'" $.events="sampleAppointments" $onmodechange="Hash.sampleCalendarMode=event.detail" $oneventclick="appointmentPanel.openTab({id:event.detail.id,label:event.detail.title,icon:'calendar-event'})"></Calendar>
+  <SidePanel id="appointmentPanel">
+    <div slot="content">
+      <section $each="sampleAppointments" as="appointment" key="id" $data-panel-tab="appointment.id" class="p-3">
+        <h2 class="h5" $text="appointment.title"></h2>
+        <time class="text-body-secondary" $datetime="appointment.start" $text="appointment.start"></time>
+      </section>
+    </div>
+  </SidePanel>
+</section>

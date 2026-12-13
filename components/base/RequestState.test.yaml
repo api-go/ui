@@ -36,3 +36,23 @@ cases:
     after:
       - event: {name: retry, count: 1}
       - dom: {selector: '#subject [role=alert]', containsText: Read failed}
+  - name: retry preserves focus when its button unmounts
+    attributes:
+      id: subject
+      "$.state.error": "'Refresh failed'"
+      "$.state.hasdata": 'true'
+    slots:
+      content: <span>Last successful result</span>
+    actions:
+      - script: |
+          subject.addEventListener('retry', () => {
+            subject.state.loading = true
+            subject.state.error = ''
+          }, { once: true })
+          const retry = subject.querySelector('[role=alert] button')
+          retry.focus()
+          retry.click()
+    after:
+      - event: {name: retry, count: 1}
+      - dom: {selector: '#subject [role=alert]', count: 0}
+      - script: "return document.activeElement===subject && !subject.querySelector('[data-request-content]').hidden"

@@ -1,5 +1,12 @@
 testData: { title: Records, description: Supporting information }
 cases:
+  - name: compact title and actions stay on the same row
+    covers: [attributes.compact]
+    attributes: { id: subject, compact: true, heading: Records, style: "width:230px" }
+    slots:
+      actions: '<template><button class="btn btn-primary">Create</button></template>'
+    before:
+      - script: "const title=subject.querySelector('h1').getBoundingClientRect(),button=subject.querySelector('button').getBoundingClientRect();return title.top<button.bottom&&button.top<title.bottom"
   - name: reactive hierarchy and host actions
     attributes: { id: subject, heading: Fallback, "$.state.title": testData.title, "$.state.description": testData.description, style: "width:280px" }
     slots:

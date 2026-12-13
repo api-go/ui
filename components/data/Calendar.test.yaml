@@ -27,3 +27,53 @@ cases:
       - event: {name: modechange, count: 2}
       - event: {name: change, count: 3}
       - event: {name: rangechange, count: 5}
+  - name: changing locale only changes displayed date labels
+    covers: [properties.locale]
+    attributes: {id: subject, '$.value': "'2026-01-15'", '$.locale': "'en-US'"}
+    before:
+      - dom: {selector: '#subject [aria-live=polite]', text: January 2026}
+    actions:
+      - script: "subject.locale='zh-CN'"
+      - wait: 30
+    after:
+      - dom: {selector: '#subject [aria-live=polite]', text: 2026年1月}
+      - property: {path: subject.value, equals: '2026-01-15'}
+      - event: {name: rangechange, count: 0}
+  - name: enlarged month remains readable inside its own scroll region
+    attributes: {id: subject, style: 'max-width:272px', '$.value': "'2026-01-18'", '$.locale': "'en-US'"}
+    after:
+      - script: |
+          const root = document.documentElement
+          const previous = root.style.fontSize
+          try {
+            root.style.fontSize = '32px'
+            for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame)
+            const month = subject.querySelector('.calendar-month')
+            const days = [...month.querySelectorAll('[data-calendar-date]')]
+            const selected = month.querySelector('[aria-pressed="true"]').getBoundingClientRect()
+            const viewport = month.getBoundingClientRect()
+            const passed = selected.right <= viewport.right && selected.left >= viewport.left &&
+              month.scrollWidth > month.clientWidth && subject.scrollWidth === subject.clientWidth &&
+              days.every(day => day.scrollWidth <= day.clientWidth) &&
+              [...month.querySelectorAll('.calendar-weekday-narrow')].every(day => day.getClientRects().length)
+            if (!passed) throw Error(JSON.stringify({
+              calendar: [subject.scrollWidth, subject.clientWidth],
+              month: [month.scrollWidth, month.clientWidth],
+              days: days.filter(day => day.scrollWidth > day.clientWidth).map(day => day.textContent)
+            }))
+          } finally {
+            root.style.fontSize = previous
+          }
+  - name: only the selected date is in the month Tab order
+    attributes: {id: subject, '$.value': "'2026-01-18'"}
+    before:
+      - dom: {selector: '#subject [data-calendar-date][tabindex="0"]', count: 1}
+    actions:
+      - script: |
+          const date = subject.querySelector('[data-calendar-date="2026-01-18"]')
+          date.focus()
+          date.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true, cancelable:true}))
+      - wait: 30
+    after:
+      - dom: {selector: '#subject [data-calendar-date="2026-01-19"][tabindex="0"]:focus', count: 1}
+      - dom: {selector: '#subject [data-calendar-date="2026-01-18"][tabindex="-1"]', count: 1}

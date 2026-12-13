@@ -103,5 +103,5 @@ globalThis.Component.register('Resizer', container => {
         container.addEventListener('lostpointercapture', cancelPointer)
 		container.addEventListener('dragstart', event => { event.preventDefault(); event.stopPropagation() })
 }, globalThis.Util.makeDom(/*html*/`
-<div class="flex-shrink-0" draggable="false" $style="\${this.isVertical?'height':'width'}:9px;\${!this.isVertical?'height':'width'}:100%;cursor:\${this.isVertical?'row-resize':'col-resize'};user-select:none;touch-action:none;background:linear-gradient(\${this.isVertical?'to bottom':'to right'}, transparent 0, transparent 4px, var(--bs-border-color) 4px, var(--bs-border-color) 5px, transparent 5px)"></div>
+<div class="flex-shrink-0" draggable="false" $style="\${this.isVertical?'height':'width'}:9px;\${!this.isVertical?'height':'width'}:100%;cursor:\${this.isVertical?'row-resize':'col-resize'};user-select:none;touch-action:none;background:linear-gradient(\${this.isVertical?'to bottom':'to right'}, transparent 0, transparent 4px, var(--bs-border-color-translucent) 4px, var(--bs-border-color-translucent) 5px, transparent 5px)"></div>
 `))

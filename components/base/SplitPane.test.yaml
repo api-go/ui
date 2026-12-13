@@ -1,5 +1,38 @@
 testData: { width: 260 }
 cases:
+  - name: named toolbar owns the position of the narrow toggle
+    covers: [attributes.toggle-in, attributes.sidebar-label, attributes.toggle-icon]
+    attributes: { id: subject, toggle-in: fixtureTopNav, sidebar-label: Edit event brief, toggle-icon: pencil, style: "width:390px;height:320px" }
+    slots:
+      sidebar: '<span>Navigation</span>'
+    actions:
+      - script: |
+          const host = document.createElement('nav')
+          host.id = 'fixtureTopNav'
+          subject.before(host)
+          subject.state.width = 281
+          const toggle = host.querySelector('button')
+          const sidebar = subject.querySelector('[data-split-sidebar]')
+          const ok = toggle && !toggle.hidden && toggle.getAttribute('aria-controls') === sidebar.id &&
+            toggle.getAttribute('aria-label') === 'Edit event brief' && toggle.querySelector('.bi-pencil') &&
+            sidebar.getAttribute('aria-label') === 'Edit event brief' && sidebar.querySelector('strong').textContent === 'Edit event brief'
+          host.remove()
+          if (!ok) throw new Error('Missing named narrow toggle or drawer heading')
+  - name: closing a narrow drawer restores focus to its external toggle
+    covers: [properties.trigger]
+    attributes: { id: subject, notoggle: true, style: "width:390px;height:320px" }
+    slots:
+      sidebar: '<span>Navigation</span>'
+    actions:
+      - script: "const external=document.createElement('button');external.textContent='Toggle drawer';subject.before(external);subject.trigger=external;subject.show('sidebar');await new Promise(resolve=>setTimeout(resolve,450));subject.show('main');await new Promise(resolve=>setTimeout(resolve,450));const restored=document.activeElement===external;external.remove();if(!restored)throw new Error('Focus did not return to the external toggle')"
+  - name: optional drawer header precedes the native close control
+    covers: [slots.drawer-header]
+    attributes: { id: subject, style: "width:390px;height:320px" }
+    slots:
+      drawer-header: '<strong id="testDrawerBrand">Brand</strong>'
+      sidebar: '<span>Navigation</span>'
+    before:
+      - script: "const brand=subject.querySelector('#testDrawerBrand'),close=subject.querySelector('.btn-close');return !!brand && !!close && Boolean(brand.compareDocumentPosition(close)&Node.DOCUMENT_POSITION_FOLLOWING)"
   - name: desktop resize writes binding and preserves bounded regions
     attributes: { id: subject, min: 180, max: 500, main-min: 250, "$bind": testData.width, "$.state.width": testData.width, "$.state.pane": "'sidebar'", style: "width:1000px;height:320px;flex:none" }
     slots:

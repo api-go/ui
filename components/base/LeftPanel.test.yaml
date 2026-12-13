@@ -1,0 +1,51 @@
+cases:
+  - name: narrow panels keep their content and host their own drawer toggle
+    covers: [attributes.toggle-in, attributes.breakpoint, methods.close]
+    attributes: {id: subject, breakpoint: 2000, toggle-in: fixtureNav}
+    slots:
+      content: '<button type="button">Example navigation</button>'
+      drawer-header: '<strong>Brand</strong>'
+    before:
+      - script: "const nav=document.createElement('nav');nav.id='fixtureNav';document.body.prepend(nav);await new Promise(resolve=>setTimeout(resolve,60));subject.state.width=281;return subject.state.narrow"
+    actions:
+      - click: '#fixtureNav > button[aria-controls]'
+      - script: "await new Promise(resolve=>setTimeout(resolve,350));return !!subject.querySelector('.offcanvas.show')"
+      - call: {method: close}
+    after:
+      - script: "await new Promise(resolve=>setTimeout(resolve,350));const nav=document.querySelector('#fixtureNav');const result=document.activeElement===nav.querySelector('button[aria-controls]')&&!subject.querySelector('.offcanvas.show');nav.remove();return result"
+  - name: sibling panels have independent widths and toggles
+    attributes: {id: subject, breakpoint: 600, toggle-in: fixtureNav}
+    slots:
+      content: '<button type="button">First column</button>'
+    actions:
+      - script: |
+          const row=subject.parentElement
+          row.classList.add('d-flex')
+          row.style.width='900px'
+          const nav=document.createElement('nav')
+          nav.id='fixtureNav'
+          nav.setAttribute('$.state.brand', "{label:'Shared brand'}")
+          row.before(nav)
+          await new Promise(resolve=>setTimeout(resolve,60))
+          subject.state.width=281
+          const peer=document.createElement('LeftPanel')
+          peer.setAttribute('toggle-in','fixtureNav')
+          peer.setAttribute('breakpoint','600')
+          peer.innerHTML='<button slot="content" type="button">Second column</button>'
+          const main=document.createElement('main')
+          main.className='flex-fill'
+          row.append(peer,main)
+          await new Promise(resolve=>setTimeout(resolve,60))
+          const handle=subject.querySelector('Resizer')
+          handle.focus()
+          handle.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}))
+          if(subject.state.width!==291||peer.state.width!==280||main.clientWidth<240) throw Error('Desktop columns must size independently')
+          row.style.width='390px'
+          await new Promise(resolve=>setTimeout(resolve,60))
+          const toggles=[...nav.querySelectorAll(':scope > button[aria-controls]')]
+          if(toggles.length!==2||toggles.some(button=>button.hidden)||new Set(toggles.map(button=>button.getAttribute('aria-controls'))).size!==2) throw Error('Expected two independent drawer triggers')
+          nav.remove()
+          peer.remove()
+          main.remove()
+          row.style.removeProperty('width')
+          row.classList.remove('d-flex')

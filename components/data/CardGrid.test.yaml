@@ -31,6 +31,18 @@ cases:
       - property: {path: subject.state.selected.length, equals: 1}
       - event: {name: selectionchange, count: 1}
       - event: {name: load, count: 2}
+  - name: card checkboxes toggle independently and follow public selection
+    attributes: {id: subject, "$.state.list": testData.cards}
+    actions:
+      - click: '#subject .card-grid-card[data-key="a"] input[type="checkbox"]'
+      - click: '#subject .card-grid-card[data-key="c"] input[type="checkbox"]'
+      - script: |
+          if (subject.getSelectedItems().map(item => item.id).join(',') !== 'a,c') throw Error('Each checkbox must toggle its own card')
+          subject.clearSelection()
+    after:
+      - dom: {selector: '#subject .card-grid-card input:checked', count: 0}
+      - property: {path: subject.state.selected.length, equals: 0}
+      - event: {name: selectionchange, count: 3}
   - name: additive range and public selection methods
     attributes:
       id: subject

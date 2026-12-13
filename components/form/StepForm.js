@@ -23,8 +23,15 @@ Component.register('StepForm',container=>{
     container.state.error='';container.state.busy=true
     try{
       const panel=[...container.querySelectorAll('[data-step-panel]')].find(panel=>panel.dataset.stepPanel===step.id)
-      for(const form of panel?.querySelectorAll('AutoForm')||[])if(!await form.validate())return false
-      for(const control of panel?.querySelectorAll('input,select,textarea')||[])if(!control.closest('AutoForm')&&!control.checkValidity()){control.reportValidity();return false}
+      const participates = element => element.getClientRects().length > 0 && !element.closest('[hidden],[inert]')
+      for (const form of panel?.querySelectorAll('AutoForm') || []) {
+        if (participates(form) && !await form.validate()) return false
+      }
+      for (const control of panel?.querySelectorAll('input,select,textarea') || []) {
+        if (control.closest('AutoForm') || !participates(control) || control.checkValidity()) continue
+        control.reportValidity()
+        return false
+      }
       const error=typeof container.validator==='function'?await container.validator({...step},signal):''
       if(disposed||current!==version||signal.aborted)return false
       if(error){container.state.error=String(error);return false};return true
@@ -40,14 +47,25 @@ Component.register('StepForm',container=>{
   DOMDisposer.add(container,()=>{disposed=true;stop()})
 },Util.makeDom(`
 <div class="step-form d-flex flex-column gap-3">
- <ol class="list-unstyled d-flex gap-2 mb-0 overflow-auto" aria-label="{#Steps#}"><li class="flex-fill" $each="this.steps" as="step" index="stepIndex" key="id"><button type="button" class="btn w-100 text-nowrap" $class="step.id===this.value?'btn-primary':'btn-outline-secondary'" $aria-current="step.id===this.value?'step':null" $disabled="this.state.busy||stepIndex>this.index()+1" $onclick="this.go(step.id)"><span $text="stepIndex+1"></span><span class="d-none d-sm-inline ms-1" $text="step.label||step.id"></span></button></li></ol>
+ <ol class="list-unstyled d-flex gap-2 mb-0 overflow-auto" aria-label="{#Steps#}"><li class="flex-fill" $each="this.steps" as="step" index="stepIndex" key="id"><button type="button" class="btn w-100 text-nowrap" $class="step.id===this.value?'btn-primary':'btn-outline-secondary'" $aria-label="(stepIndex+1)+'. '+(step.label||step.id)" $aria-current="step.id===this.value?'step':null" $disabled="this.state.busy||stepIndex>this.index()+1" $onclick="this.go(step.id)"><span $text="stepIndex+1"></span><span class="d-none d-sm-inline ms-1" $text="step.label||step.id"></span></button></li></ol>
  <section $each="this.steps" as="step" key="id" $data-step-panel="step.id" $hidden="step.id!==this.value"><h2 class="h5" tabindex="-1" $text="step.label||step.id"></h2><div slot-id="step"></div></section>
  <p role="alert" class="text-danger mb-0" $if="this.state.error" $text="this.state.error"></p>
- <div class="ui-toolbar border-top px-0 d-flex flex-wrap align-items-center gap-2">
+ <div class="ui-toolbar border-top px-0 d-flex flex-wrap justify-content-end align-items-center gap-2">
+  <button class="btn btn-link text-body-secondary" type="button" $onclick="this.cancel()">{#Cancel#}</button>
   <button class="btn btn-outline-secondary" type="button" $if="this.index()>0" $disabled="this.state.busy" $onclick="this.previous()">{#Previous#}</button>
-  <button class="btn btn-link text-body-secondary" type="button" $onclick="this.cancel()">{#Cancel#}</button><div class="flex-fill"></div>
   <div slot-id="actions"></div>
   <button class="btn btn-primary" type="button" $if="this.index()<this.steps.length-1" $disabled="this.state.busy" $onclick="this.next()">{#Next#}</button>
   <button class="btn btn-primary" type="button" $if="this.steps.length&&this.index()===this.steps.length-1" $disabled="this.state.busy" $onclick="this.finish()">{#Finish#}</button>
  </div>
-</div>`))
+</div>`),Util.makeDom(`<style>
+StepForm .btn-outline-secondary:not(:disabled,:hover,:focus-visible,:active) { color:var(--bs-secondary-color); }
+:is(.ui-link StepForm, StepForm.ui-link) .btn-primary {
+  --ui-link-color:var(--bs-primary-text-emphasis);
+  --ui-link-hover-color:var(--bs-primary-text-emphasis);
+}
+.ui-link StepForm [aria-current="step"], StepForm.ui-link [aria-current="step"] {
+  font-weight:600;
+  text-decoration:underline;
+  text-underline-offset:.25em;
+}
+</style>`))

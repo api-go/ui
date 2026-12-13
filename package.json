@@ -62,7 +62,10 @@
     "Interface-Design.md",
     "Component-Testing.md",
     "Patterns",
-    "templates",
+    "templates/index.html",
+    "templates/manifest.json",
+    "templates/README.md",
+    "templates/review",
     "examples"
   ],
   "dependencies": {

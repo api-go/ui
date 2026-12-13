@@ -192,7 +192,7 @@ Removed disk sources do not automatically delete built-in DocDB documents. The t
 
 ## Admin visual follow-up, 2026-10-29
 
-- [x] Independent default/sm/lg × ordinary/ui-link × light/dark evidence; real View/region visual inspection and representative task review. See `/ui/templates/systems/admin/VISUAL-REVIEW.md`.
+- [x] Independent default/sm/lg × ordinary/ui-link × light/dark evidence; real View/region visual inspection and representative task review. See the [current review record](templates/review/README.md).
 - [x] Fix dark outline/input contrast, readable pagination captions, navigation labels, narrow mixed-layout space, dashboard task order, detail return/edit priority and selected-row text contrast. State unchanged.
 - [x] Language policy confirmed by user: master owns automatic translation/files; ensure UI strings use `{#...#}`. Do not add a template dictionary or translation service.
 - [x] Add a reusable customer master/detail workspace: SplitPane + automatic Resizer, shared list/detail Views, Hash pane/selection/view/query recovery, LocalStorage width preference, independent-context copied-link tests. Record the Table module capability comparison in the template README.

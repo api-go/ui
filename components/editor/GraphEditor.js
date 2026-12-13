@@ -104,7 +104,12 @@ globalThis.Component.register('GraphEditor', container => {
   state.__watch('extraSchemas', () => { if (state.editing) state.editing.schema = schemas()[state.editing.kind] })
 
   container.selectNode = (node, event) => {
-    if (!container.readonly && event?.shiftKey && state.selectedNodeId && state.selectedNodeId !== node.id) return container.connect(state.selectedNodeId, node.id)
+    if (!container.readonly && node && (state.connecting || event?.shiftKey) && state.selectedNodeId && state.selectedNodeId !== node.id) {
+      const existing = state.data.edges.find(edge => edge.from === state.selectedNodeId && edge.to === node.id)
+      if (existing) { container.selectEdge(existing); return existing }
+      return container.connect(state.selectedNodeId, node.id)
+    }
+    if (!node) state.connecting = false
     const previewing = !!state.previewItem
     state.selectedNodeId = node?.id || null; state.selectedEdgeId = null
     if (!node) { state.previewItem = null; state.previewNode = null }
@@ -114,6 +119,7 @@ globalThis.Component.register('GraphEditor', container => {
     container.dispatchEvent(new CustomEvent('select', { detail: node || null, bubbles: false }))
   }
   container.selectEdge = edge => {
+    state.connecting = false
     const previewing = !!state.previewItem
     state.selectedEdgeId = edge?.id || null; state.selectedNodeId = null
     if (!edge) { state.previewItem = null; state.previewNode = null }
@@ -180,7 +186,9 @@ globalThis.Component.register('GraphEditor', container => {
   }
   container.startNodeDrag = (node, event, element) => {
     if (event.button !== 0 || event.target.closest('button,input,textarea,select,a')) return
-    event.stopPropagation(); dragCleanup?.(); if (!event.shiftKey) container.selectNode(node)
+    event.stopPropagation()
+    if (state.connecting) return
+    dragCleanup?.(); if (!event.shiftKey) container.selectNode(node)
     const startX = event.clientX, startY = event.clientY, originX = node.x, originY = node.y, scale = canvas.view.scale
     const move = moveEvent => {
       const x = originX + (moveEvent.clientX - startX) / scale, y = originY + (moveEvent.clientY - startY) / scale
@@ -223,10 +231,49 @@ globalThis.Component.register('GraphEditor', container => {
     const edge = state.previewItem.value, from = state.data.nodes.find(node => node.id === edge.from), to = state.data.nodes.find(node => node.id === edge.to)
     return edge.content || `${from?.title || edge.from} → ${to?.title || edge.to}`
   }
+  const focusNode = node => {
+    if (!node) return
+    const element = container.querySelector(`[data-graph-node][data-node-id="${CSS.escape(node.id)}"]`)
+    if (!element) return
+    const bounds = viewport.getBoundingClientRect(), rect = element.getBoundingClientRect()
+    if (rect.left < bounds.left || rect.right > bounds.right || rect.top < bounds.top || rect.bottom > bounds.bottom) {
+      const { scale } = canvas.view
+      canvas.setView({
+        x: (viewport.clientWidth - node.width * scale) / 2 - node.x * scale,
+        y: (viewport.clientHeight - node.height * scale) / 2 - node.y * scale
+      }, true)
+    }
+    element.focus({ preventScroll: true })
+  }
   container.onKeydown = event => {
-    if (event.target?.matches?.('input,textarea,select,[contenteditable="true"]')) return
-    if ((event.key === 'Delete' || event.key === 'Backspace') && (state.selectedNodeId || state.selectedEdgeId)) { event.preventDefault(); container.removeSelected({ confirm: !(event.ctrlKey || event.metaKey) }) }
-    else if (event.key === ' ' && (state.selectedNodeId || state.selectedEdgeId)) { event.preventDefault(); container.togglePreview() }
+    if (event.defaultPrevented || event.isComposing || event.target?.matches?.('input,textarea,select,[contenteditable="true"]')) return
+    const nodeElement = event.target?.matches?.('[data-graph-node]') ? event.target : null
+    if ((nodeElement || event.target === container) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const nodes = state.layoutNodes || []
+      const index = nodes.findIndex(node => node.id === nodeElement?.dataset.nodeId)
+      const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key]
+      if (direction || event.key === 'Home' || event.key === 'End') {
+        event.preventDefault()
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? nodes.length - 1
+          : index < 0 ? (direction > 0 ? 0 : nodes.length - 1) : Math.max(0, Math.min(nodes.length - 1, index + direction))
+        focusNode(nodes[next])
+        return
+      }
+      if (nodeElement && event.key === 'Enter') {
+        event.preventDefault()
+        container.selectNode(nodes[index])
+        focusNode(nodes[index])
+        return
+      }
+      if (nodeElement && event.key === 'F2' && !container.readonly) {
+        event.preventDefault()
+        container.editNode(nodes[index])
+        return
+      }
+    }
+    if (event.key === 'Escape' && state.connecting) { event.preventDefault(); state.connecting = false }
+    else if ((event.key === 'Delete' || event.key === 'Backspace') && (state.selectedNodeId || state.selectedEdgeId)) { event.preventDefault(); container.removeSelected({ confirm: !(event.ctrlKey || event.metaKey) }) }
+    else if (event.key === ' ' && !event.target.closest('button') && (state.selectedNodeId || state.selectedEdgeId)) { event.preventDefault(); container.togglePreview() }
   }
   container.onEditorKeydown = event => {
     event.stopPropagation()
@@ -253,24 +300,29 @@ globalThis.Component.register('GraphEditor', container => {
   render(true)
   globalThis.DOMDisposer.add(container, () => { clearTimeout(renderTimer); dragCleanup?.(); canvas.destroy(); document.removeEventListener('pointerdown', outsidePointer); modal()?.removeEventListener('keydown', container.onEditorKeydown); document.removeEventListener('keydown', outsideEditorEscape) })
 }, globalThis.Util.makeDom(/*html*/`
-<div class="graph-editor-root d-flex flex-column h-100 border rounded overflow-hidden bg-body" tabindex="0" $onkeydown="this.onKeydown(event)">
+<div class="graph-editor-root d-flex flex-column h-100 border rounded overflow-hidden bg-body" role="region" aria-label="{#Graph editor#}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End" tabindex="0" $onkeydown="this.onKeydown(event)">
   <div $if="this.hasAttribute('toolbar')" slot-id="toolbar" class="d-flex align-items-center gap-2 border-bottom px-2 py-2 bg-body">
-    <button type="button" class="graph-fit btn  btn-outline-secondary" $onclick="this.fit()" title="{#Fit graph#}"><i class="bi bi-bounding-box"></i></button>
-    <div class="flex-grow-1"></div><button $if="!this.hasAttribute('nosave')" type="button" class="graph-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i class="bi bi-save me-1"></i>{#Save#}</button>
+    <button type="button" class="graph-fit btn  btn-outline-secondary text-body-secondary" $onclick="this.fit()" title="{#Fit graph#}" aria-label="{#Fit graph#}"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
+    <div class="flex-grow-1"></div><button $if="!this.hasAttribute('nosave')" type="button" class="graph-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i class="bi bi-save me-1" aria-hidden="true"></i>{#Save#}</button>
   </div>
   <div class="graph-viewport flex-grow-1 position-relative overflow-hidden bg-body-tertiary" $onclick="this.onCanvasClick(event)" $ondblclick="this.onCanvasDoubleClick(event)">
-    <span $if="!this.readonly && this.state.selectedNodeId" class="graph-connect-hint position-absolute top-0 start-0 m-2 px-2 py-1 rounded small text-body-secondary bg-body border"><i class="bi bi-link-45deg me-1"></i>{#Shift-click another node to connect#}</span>
+    <div $if="!this.readonly && this.state.selectedNodeId" class="position-absolute top-0 start-0 z-1 m-2 d-flex flex-wrap align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary bg-body text-body-secondary" $aria-pressed="String(!!this.state.connecting)" $onclick="this.state.connecting=!this.state.connecting">
+        <i class="bi bi-link-45deg me-1" aria-hidden="true"></i><span $text="this.state.connecting?'{#Cancel connection#}':'{#Connect nodes#}'"></span>
+      </button>
+      <span class="small bg-body text-body-secondary px-2 py-1 rounded" role="status" $if="this.state.connecting">{#Select a destination node#}</span>
+    </div>
     <div class="graph-scene position-absolute">
       <svg class="graph-edges position-absolute overflow-visible" width="1" height="1"></svg>
       <div class="graph-nodes position-absolute">
         <template $each="this.state.layoutNodes || []" as="node" index="nodeIndex" key="id">
-          <article data-graph-node class="graph-editor-node card position-absolute shadow-sm" $data-node-id="node.id" $class="this.state.selectedNodeId===node.id?'border-primary border-2':''" $style="'left:'+node.x+'px;top:'+node.y+'px;width:'+node.width+'px;min-height:'+node.height+'px'" $onpointerdown="this.startNodeDrag(node,event,thisNode)" $onclick="event.stopPropagation();this.selectNode(node,event)" $ondblclick="event.stopPropagation();this.editNode(node)">
+          <article data-graph-node tabindex="-1" aria-keyshortcuts="Enter F2" $aria-label="node.title" class="graph-editor-node card position-absolute shadow-sm" $data-node-id="node.id" $class="this.state.selectedNodeId===node.id?'border-primary border-2':''" $style="'left:'+node.x+'px;top:'+node.y+'px;width:'+node.width+'px;min-height:'+node.height+'px'" $onpointerdown="this.startNodeDrag(node,event,thisNode)" $onclick="event.stopPropagation();this.selectNode(node,event)" $ondblclick="event.stopPropagation();this.editNode(node)">
             <div slot-id="node" class="card-body p-2"><div class="graph-node-title fw-semibold" $text="node.title"></div><div $if="node.content" class="graph-node-content small text-muted mt-1" $text="node.content"></div></div>
             <div slot-id="node-actions" class="graph-node-actions position-absolute"></div>
           </article>
         </template>
         <template $each="this.state.edgeLayouts || []" as="edge" index="edgeIndex" key="id">
-          <button type="button" class="graph-edge-label btn  btn-outline-secondary position-absolute" $class="this.state.selectedEdgeId===edge.id?'border-primary':''" $style="'left:'+edge.x+'px;top:'+edge.y+'px'" $onclick="event.stopPropagation();this.selectEdge(edge)" $ondblclick="event.stopPropagation();this.editEdge(edge)"><span slot-id="edge-label" $text="edge.label || '↗'"></span></button>
+          <button type="button" class="graph-edge-label btn btn-outline-secondary bg-body text-body position-absolute" $class="this.state.selectedEdgeId===edge.id?'border-primary':''" $style="'left:'+edge.x+'px;top:'+edge.y+'px'" $onclick="event.stopPropagation();this.selectEdge(edge)" $ondblclick="event.stopPropagation();this.editEdge(edge)"><span slot-id="edge-label" $text="edge.label || '↗'"></span></button>
         </template>
       </div>
       <div slot-id="empty" $if="!this.state.data.nodes.length" class="position-absolute text-muted">{#No nodes#}</div>
@@ -284,8 +336,10 @@ globalThis.Component.register('GraphEditor', container => {
 </div>
 `), globalThis.Util.makeDom(/*html*/`<style>
   GraphEditor { display:block; min-height:360px; }
+  GraphEditor.flex-fill { min-height:0; }
   GraphEditor .graph-viewport { touch-action:none; cursor:grab; }
   GraphEditor .graph-viewport.graph-panning { cursor:grabbing; }
+  GraphEditor [data-graph-node]:focus-visible { outline:2px solid var(--bs-primary-text-emphasis); outline-offset:2px; }
   GraphEditor .graph-edge { fill:none; stroke:var(--bs-secondary-color); stroke-width:2; pointer-events:stroke; cursor:pointer; }
   GraphEditor .graph-edge.selected { stroke:var(--bs-primary); stroke-width:3; }
   GraphEditor .graph-editor-node { cursor:move; }

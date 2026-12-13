@@ -1,4 +1,4 @@
-testData: { color: '#336699' }
+testData: { color: '#336699', invalidColor: '#336699' }
 cases:
   - name: small sizing uses Bootstrap form controls
     attributes: { id: subject, sm: true, "$bind": testData.color }
@@ -19,3 +19,12 @@ cases:
     after:
       - data: { path: testData.color, equals: '#ff0000' }
       - event: { name: change, count: 1, last: '#ff0000' }
+  - name: invalid CSS color preserves the committed value and swatch
+    attributes: { id: subject, "$bind": testData.invalidColor }
+    actions:
+      - fill: { selector: '#subject input[type="text"]', value: 'not-a-color', event: input }
+    after:
+      - data: { path: testData.invalidColor, equals: '#336699' }
+      - dom: { selector: '#subject input[type="color"]', value: '#336699' }
+      - event: { name: change, count: 0 }
+      - script: "return subject.querySelector('input[type=text]').validity.customError"

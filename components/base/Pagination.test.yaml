@@ -5,6 +5,33 @@ init:
   - 'for(let i=1;i<=137;i++)testData.records.push({id:i,name:"Record "+i})'
   - 'testData.source=ListDataSource.create({items:testData.records,pagesize:10})'
 cases:
+  - name: measured footer keeps actions inline and merges the page menu into navigation
+    attributes: {id: subject, overflow-actions: true, "$.state.hidesummary": "true", "$.state.total": "137", style: "width:390px;max-width:100%"}
+    slots:
+      actions: '<div data-toolbar-group="up" class="d-flex flex-fill gap-2"><span>0 / 20</span><button type="button" class="btn btn-sm btn-link" data-toolbar-item>Delete</button></div>'
+    after:
+      - dom: {selector: '#subject [data-toolbar-group] > [data-toolbar-item]', count: 1}
+      - dom: {selector: '#subject .pagination-menu + .pagination-next', count: 1}
+  - name: focused page moves to settings when its container narrows
+    attributes: {id: subject, "$.state.total": "140", style: "width:700px"}
+    after:
+      - script: |
+          const frame = () => new Promise(requestAnimationFrame)
+          for (let count = 0; count < 4; count++) await frame()
+          const page = subject.querySelector('.pagination-navigation button[aria-label="7"]')
+          if (!page) throw Error('Expected page 7 in the wide pager')
+          page.focus()
+          subject.style.width = '300px'
+          for (let count = 0; count < 4; count++) await frame()
+          return document.activeElement === subject.querySelector('[data-page-jump]')
+            && !page.getClientRects().length
+  - name: optional footer tools overflow upward
+    attributes: {id: subject, overflow-actions: true, "$.state.hidesummary": "true", "$.state.total": "137", style: "width:320px;max-width:100%"}
+    slots:
+      actions: '<div data-toolbar-group="up" class="d-flex flex-fill gap-2"><button type="button" class="btn btn-sm btn-link" data-toolbar-item>Bulk action with a deliberately wide label for the constrained footer</button></div>'
+    after:
+      - dom: {selector: '#subject .pagination-summary', count: 0}
+      - dom: {selector: '#subject .toolbar-overflow.dropup:not([hidden]) .dropdown-menu button', text: 'Bulk action with a deliberately wide label for the constrained footer'}
   - name: numbered controlled navigation sizes cancellation slots and busy
     attributes:
       id: subject
@@ -61,16 +88,17 @@ cases:
     attributes: {id: subject, "$.state.total": "100"}
     slots:
       summary: '<span>Custom summary</span>'
-      size: '<button type="button" $onclick="this.resize(50)">Custom size</button>'
+      size: '<button type="button" data-custom-size $onclick="this.resize(50)">Custom size</button>'
       controls: '<button type="button" $onclick="this.go(2)">Custom navigation</button>'
     before:
       - dom: {selector: '#subject', containsText: Custom summary}
-      - dom: {selector: '#subject', containsText: Custom size}
+      - dom: {selector: '#subject .dropdown-menu', containsText: Custom size}
       - dom: {selector: '#subject', containsText: Custom navigation}
-      - dom: {selector: '#subject .pagination', count: 0}
+      - dom: {selector: '#subject .pagination-navigation .pagination', count: 0}
     actions:
       - click: '#subject [role=navigation] button'
-      - click: '#subject button:not([role=navigation] button)'
+      - click: '#subject [data-page-jump]'
+      - click: '#subject [data-custom-size]'
     after:
       - event: {name: change, count: 2, last: {page: 1, pagesize: 50}}
   - name: empty disabled boundaries and huge totals stay bounded
@@ -112,20 +140,47 @@ cases:
             const entries=subject.pages();
             if(entries.length>limit||!entries.some(entry=>entry.page===page)||entries.some(entry=>!entry.page)!==(total>limit))throw new Error('Invalid compact page window');
             if(limit>=4&&((page>1&&!entries.some(entry=>entry.page===page-1))||(page<total&&!entries.some(entry=>entry.page===page+1))))throw new Error('Missing adjacent page');
-            if(entries.some(entry=>!entry.page&&(!(entry.target>=1&&entry.target<=total)||entry.target===page)))throw new Error('Invalid jump target');
           }
           subject.state.page=1;subject.state.total=137;subject.state._pageLimit=5;
     after:
       - script: 'return subject.pages().some(entry=>!entry.page)'
-  - name: ellipses jump through the same change cancellation and busy contract
+  - name: ellipsis opens an exact page chooser before advancing
     attributes: {id: subject, "$.state.total": '1000000', "$.state.page": '25000'}
-    before:
-      - dom: {selector: '#subject [aria-label="Jump forward"]', count: 1}
     actions:
-      - click: '#subject [aria-label="Jump forward"]'
+      - click: '#subject [data-page-jump]'
+      - script: |
+          const input=subject.querySelector('.dropdown-menu.show input');
+          if(!input||input.value!=='25000')throw Error('Expected the current page in the jump field');
+          const active=subject.querySelector('.pagination-page-grid [aria-current="page"]');
+          if(!active||active.textContent!=='25000'||active.scrollWidth>active.clientWidth)throw Error('Expected the full current page number in the grid');
+          input.value=99999;
+          input.form.requestSubmit();
+          if(input.value!=='50000')throw Error('Expected last page');
+      - click: '#subject [data-page-jump]'
+      - script: |
+          const input=subject.querySelector('.dropdown-menu.show input');
+          input.value=-3;
+          input.form.requestSubmit();
+      - click: '#subject [data-page-jump]'
       - prevent: beforechange
-      - click: '#subject [aria-label="Jump forward"]'
-      - script: 'subject.state.busy=true;subject.querySelector("[aria-label=\"Jump forward\"]").click()'
+      - script: |
+          const input=subject.querySelector('.dropdown-menu.show input');
+          input.value=11;
+          input.form.requestSubmit();
+          return !!subject.querySelector('.dropdown-menu.show input');
+      - script: "subject.state.busy=true;return subject.querySelector('[data-page-jump]').disabled"
     after:
-      - event: {name: change, count: 1}
-      - event: {name: beforechange, count: 2}
+      - event: {name: change, count: 2, last: {page: 1, pagesize: 20}}
+      - event: {name: beforechange, count: 3}
+  - name: very large totals keep the current page in the virtual window
+    attributes: {id: subject, "$.state.hidesummary": 'true', "$.state.total": '40000000', "$.state.page": '1234567'}
+    actions:
+      - click: '#subject [data-page-jump]'
+    after:
+      - script: |
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const grid=subject.querySelector('.pagination-page-grid');
+          const active=grid.querySelector('[aria-current="page"]');
+          const menu=grid.getBoundingClientRect(), page=active?.getBoundingClientRect();
+          return active?.textContent==='1234567' && grid.scrollWidth<=grid.clientWidth
+            && Math.abs((page.top+page.bottom-menu.top-menu.bottom)/2)<=1;

@@ -22,14 +22,18 @@ const AUTOFORM_BLUEPRINT = globalThis.Util.makeDom(/*html*/`
     </template>
     <template $if="group.root.type !== 'divider'">
     <div data-form-field $class="this.state._columnsLayout ? 'auto-form-field'+(this.horizontal?' auto-form-field-horizontal':'') : ''" $style="this.state._columnsLayout ? 'grid-column:span '+this.spanFor(group.root,section) : 'display:contents'">
-        <label $for="this.controlID(group.root)" $name="group.root.name" $class="this.inline ? 'mb-0 text-muted text-nowrap '+(this.sm?'small':'') : (this.state._columnsLayout ? 'form-label text-body-secondary text-break '+(this.sm?'small':'') : 'col-form-label text-muted '+(this.sm?'col-form-label-sm':''))" $text="group.root.label"></label>
-        <div control-wrapper $class="(this.inline || this.state._columnsLayout ? '' : 'mb-3 ')+'d-flex align-items-center gap-2'">
+        <label $if="!this.isSwitchRow(group)" $for="this.controlID(group.root)" $name="group.root.name" $class="this.inline ? 'mb-0 text-muted text-nowrap '+(this.sm?'small':'') : (this.state._columnsLayout ? 'form-label text-body-secondary text-break '+(this.sm?'small':'') : 'col-form-label text-muted '+(this.sm?'col-form-label-sm':''))" $text="group.root.label"></label>
+        <div control-wrapper $class="(this.inline || this.state._columnsLayout ? '' : 'mb-3 ')+'d-flex align-items-center gap-2'+(group.items.some(item=>item.type==='button'&&item.appendTo || this.state.errors?.[item.name])?' flex-wrap':'')">
           <template $each="group.items" as="item">
           <template $$if="item.if || 'true'">
           <div control-item style="display:contents">
-          <template $if="['text', 'password', 'email', 'number', 'date', 'datetime', 'file'].includes(item.type)"><input $name="item.name" $type="item.type === 'datetime' ? 'datetime-local' : item.type" $.="item.setting || {}" $id="this.controlID(item)" $$readonly="typeof item.setting?.readonly === 'string' ? item.setting.readonly : !!item.setting?.readonly" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]" $class="form-control \${this.sm ? 'form-control-sm' : ''} \${item.type === 'number' ? 'text-end' : ''}"></template>
+          <template $if="['text', 'password', 'email', 'number', 'date', 'datetime', 'file'].includes(item.type)"><input $name="item.name" $type="item.type === 'datetime' ? 'datetime-local' : item.type" $.="item.setting || {}" $id="this.controlID(item)" $aria-invalid="this.state.errors?.[item.name] ? 'true' : item.setting?.['aria-invalid']" $aria-describedby="[item.setting?.['aria-describedby'], this.state.errors?.[item.name] ? this.controlID(item)+'-error' : null].filter(Boolean).join(' ') || null" $$readonly="typeof item.setting?.readonly === 'string' ? item.setting.readonly : !!item.setting?.readonly" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]" $class="form-control \${this.sm ? 'form-control-sm' : ''} \${item.type === 'number' ? 'text-end' : ''}"></template>
 
-          <template $if="item.type === 'select'"><select $name="item.name" $.="item.setting || {}" $id="this.controlID(item)" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]" $class="form-select \${this.sm ? 'form-select-sm' : ''}">
+          <template $if="item.type === 'button' && item.appendTo">
+            <button type="button" class="btn btn-link flex-shrink-0 mw-100 text-wrap" $class="this.sm?'btn-sm':''" $disabled="typeof item.disabled==='function'?item.disabled():!!item.disabled" $onclick="item.action?.(this.data)" $text="typeof item.label==='function'?item.label():item.label"></button>
+          </template>
+
+          <template $if="item.type === 'select'"><select $name="item.name" $.="item.setting || {}" $id="this.controlID(item)" $aria-invalid="this.state.errors?.[item.name] ? 'true' : item.setting?.['aria-invalid']" $aria-describedby="[item.setting?.['aria-describedby'], this.state.errors?.[item.name] ? this.controlID(item)+'-error' : null].filter(Boolean).join(' ') || null" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]" $class="form-select \${this.sm ? 'form-select-sm' : ''}">
               <option value="" $if="item.placeholder" $text="item.placeholder" disabled selected></option>
               <option $$each="item.options" as="opt" $value="opt.value !== undefined ? opt.value : opt" $text="opt.label || opt"></option>
           </select></template>
@@ -41,18 +45,19 @@ const AUTOFORM_BLUEPRINT = globalThis.Util.makeDom(/*html*/`
               </label>
           </div></template>
 
-          <template $if="item.type === 'switch'"><div class="form-check form-switch d-flex align-items-center m-0 px-3">
-              <input $name="item.name" class="form-check-input m-0" style="float:none; cursor:pointer" type="checkbox" $.="item.setting || {}" $id="this.controlID(item)" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $bind="this.state.data[item.name]">
+          <template $if="item.type === 'switch'"><div class="form-check form-switch d-flex align-items-center m-0" $class="this.isSwitchRow(group)?'w-100 gap-2 justify-content-between px-0':'px-3'">
+              <label $if="this.isSwitchRow(group)" class="form-check-label text-break" $for="this.controlID(item)" $text="item.label"></label>
+              <input $name="item.name" class="form-check-input m-0 flex-shrink-0" style="float:none; cursor:pointer" type="checkbox" $.="item.setting || {}" $id="this.controlID(item)" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $bind="this.state.data[item.name]">
           </div></template>
 
-          <template $if="item.type === 'textarea'"><textarea $name="item.name" $class="form-control \${this.sm ? 'form-control-sm' : ''}" $.="item.setting || {}" $id="this.controlID(item)" $$readonly="typeof item.setting?.readonly === 'string' ? item.setting.readonly : !!item.setting?.readonly" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]"></textarea></template>
+          <template $if="item.type === 'textarea'"><textarea $name="item.name" $class="form-control \${this.sm ? 'form-control-sm' : ''}" $.="item.setting || {}" $id="this.controlID(item)" $aria-invalid="this.state.errors?.[item.name] ? 'true' : item.setting?.['aria-invalid']" $aria-describedby="[item.setting?.['aria-describedby'], this.state.errors?.[item.name] ? this.controlID(item)+'-error' : null].filter(Boolean).join(' ') || null" $$readonly="typeof item.setting?.readonly === 'string' ? item.setting.readonly : !!item.setting?.readonly" $$disabled="typeof item.setting?.disabled === 'string' ? item.setting.disabled : !!item.setting?.disabled" $$required="typeof item.setting?.required === 'string' ? item.setting.required : !!item.setting?.required" $bind="this.state.data[item.name]"></textarea></template>
 
 
           <template $if="item.type === 'label'"><span $name="item.name" $.="item.setting || {}" $id="this.controlID(item)" $text="item.value ?? this.state.data[item.name] ?? ''" class="form-control-plaintext text-break py-1"></span></template>
           </div>
           </template>
           </template>
-          <template $each="group.items" as="fieldError"><span class="invalid-feedback d-block" $if="this.state.errors?.[fieldError.name]" $text="this.state.errors?.[fieldError.name]"></span></template>
+          <template $each="group.items" as="fieldError"><span class="invalid-feedback d-block w-100" $id="this.controlID(fieldError)+'-error'" $if="this.state.errors?.[fieldError.name]" $text="this.state.errors?.[fieldError.name]"></span></template>
         </div>
     </div>
     </template>
@@ -63,15 +68,17 @@ const AUTOFORM_BLUEPRINT = globalThis.Util.makeDom(/*html*/`
   </template>
   </template>
 
-  <div $class="\${this.inline ? '' : 'd-flex justify-content-end align-items-baseline gap-3 mt-2'}" $style="\${this.inline ? '' : 'grid-column:1/-1'}">
+  <div $class="\${this.inline ? '' : this.submitBlock ? 'mt-2' : 'd-flex justify-content-end align-items-baseline gap-3 mt-2'}" $style="\${this.inline ? '' : 'grid-column:1/-1'}">
       <div slot-id="actions"></div>
-      <button $if="!this.nobutton" type="submit" $class="btn btn-primary \${this.sm ? 'btn-sm' : ''}" $text="this.submitlabel || '{#Submit#}'"></button>
+      <button $if="!this.nobutton" type="submit" $class="btn btn-primary \${this.sm ? 'btn-sm' : ''} \${this.submitBlock ? 'w-100 fw-semibold' : ''}" $text="this.submitlabel || '{#Submit#}'"></button>
   </div>
   </form>
 </div>
 `)
 
 const AUTOFORM_STYLE = globalThis.Util.makeDom(/*html*/`<style>
+AutoForm [control-wrapper].flex-wrap > [control-item] > .form-control {flex:1 1 6ch;min-width:0;}
+
         AutoForm { container-type:inline-size; }
         AutoForm .auto-form-sections { gap:var(--ui-section-gap,1.5rem); }
         AutoForm .auto-form-columns { display:grid; grid-template-columns:repeat(var(--auto-form-columns,1),minmax(0,1fr)); gap:var(--ui-field-gap,1rem) var(--ui-column-gap,1.5rem); }
@@ -219,10 +226,12 @@ globalThis.Component.register('AutoForm', container => {
 	setData(container.state.data)
 
 	container.vertical = container.hasAttribute('vertical')
+	container.isSwitchRow = group => container.vertical && !container.inline && !container.state._columnsLayout && group.root.type === 'switch' && group.items.length === 1
 	container.horizontal = container.hasAttribute('horizontal')
 	container.inline = container.hasAttribute('inline')
 	container.sm = container.hasAttribute('sm')
 	container.nobutton = container.hasAttribute('nobutton')
+	container.submitBlock = container.hasAttribute('submit-block')
 	container.submitlabel = container.getAttribute('submitlabel') || ''
 	container.request = { method: 'POST' }
 	container.response = {}
@@ -236,6 +245,8 @@ globalThis.Component.register('AutoForm', container => {
 	})
 
 	container.form = globalThis.$(container, 'form')
+	const formId = container.getAttribute('form-id')
+	if (formId) container.form.id = formId
 	container.state.errors ??= {}
 	container.state.validating = false
 	let validationVersion = 0, submitting = false

@@ -1,6 +1,6 @@
 # @api-go/ui
 
-Unreleased repository update: 15 interactive template systems, confirmed resource/tree selection, attachment queues, image preview, retained step forms and calendar browsing. See [acceptance](templates/COMPONENTS-REVIEW.md) and [next iteration](templates/NEXT-ROUND.md). This source update has not been published to npm; the CDN version below remains the last published package.
+Runnable templates are listed in the [system index](templates/index.html). The CDN URLs below use the last published package.
 
 [中文文档](README.zh-CN.md) | English
 
@@ -27,7 +27,7 @@ Start with [llms.txt](llms.txt), choose a page type and open [the template galle
 
 PagedList provides lightweight list/card views, schema filters, selection slots and an independent Pagination connected through ListDataSource. Use ui-link for shared link buttons and underlined controls; ui-toolbar standardizes density-aware spacing. AutoForm validates the complete draft asynchronously and reveals field errors before saving.
 
-See [UI design SOP](Interface-Design.md) and the three runnable systems in [templates](templates/index.html): admin layouts share business Views; mobile navigation adapts across bottom/rail/sidebar; desktop uses a resizable resource list and a narrow drawer. Theme declarations use static `dark light` meta and shared data-bs-theme CSS.
+See the [design SOP](Interface-Design.md) and the [workbench review](templates/review/index.html) for the current layout examples.
 
 ## Source update (2026-10-30)
 

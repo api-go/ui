@@ -1,5 +1,6 @@
 name: Pane
 kind: component
+status: deprecated
 src: /ui/components/base/Pane.js
 purpose: Bounded flex region with optional header, toolbar, content and footer. Content owns scrolling by default.
 attributes:

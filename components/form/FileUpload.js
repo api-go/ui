@@ -4,6 +4,10 @@ Component.register('FileUpload',container=>{
   const maxfiles=limit('maxfiles',10),maxbytes=limit('maxbytes',20*1024*1024),concurrency=Math.min(6,limit('concurrency',2))
   const accept=container.getAttribute('accept')||'',disabled=container.hasAttribute('disabled')
   container.state=NewState({value:[],jobs:[],error:'',dragging:false})
+  const capacityError='{#Maximum file count reached.#}'
+  const clearCapacityError=()=>{
+    if(container.state.error===capacityError && container.value.length+container.state.jobs.length<maxfiles) container.state.error=''
+  }
   let removed=false,serial=0
   const controllers=new Map(),files=new Map()
   Object.defineProperty(container,'value',{get:()=>container.state.value,set:items=>{for(const c of controllers.values())c.abort();controllers.clear();files.clear();container.state.jobs=[];container.state.value=Array.isArray(items)?items.map(item=>({...item})):[]},configurable:true})
@@ -17,7 +21,7 @@ Component.register('FileUpload',container=>{
     if(typeof container.upload!=='function'){container.state.error='{#Upload service is not configured.#}';return}
     for(const file of Array.from(input||[])){
       if(!(file instanceof File)||!allowed(file)||file.size>maxbytes){container.state.error='{#Some files exceed the allowed size or type.#}';continue}
-      if(container.value.length+container.state.jobs.length>=maxfiles){container.state.error='{#Maximum file count reached.#}';break}
+      if(container.value.length+container.state.jobs.length>=maxfiles){container.state.error=capacityError;break}
       const id=String(++serial);files.set(id,file);container.state.jobs=[...container.state.jobs,{id,name:file.name,size:file.size,status:'queued',progress:null}]
     }
     pump()
@@ -40,9 +44,9 @@ Component.register('FileUpload',container=>{
         .finally(()=>{if(controllers.get(job.id)===controller)controllers.delete(job.id);pump()})
     }
   }
-  container.cancel=id=>{const key=String(id);controllers.get(key)?.abort();controllers.delete(key);files.delete(key);container.state.jobs=container.state.jobs.filter(job=>job.id!==key);pump()}
+  container.cancel=id=>{const key=String(id);controllers.get(key)?.abort();controllers.delete(key);files.delete(key);container.state.jobs=container.state.jobs.filter(job=>job.id!==key);clearCapacityError();pump()}
   container.retry=id=>{if(disabled||removed)return;const job=container.state.jobs.find(job=>job.id===String(id));if(job?.status==='error'){update(job.id,{status:'queued',progress:null});pump()}}
-  container.remove=id=>{if(disabled)return;container.state.value=container.value.filter(item=>item.id!==id);emit()}
+  container.remove=id=>{if(disabled)return;container.state.value=container.value.filter(item=>item.id!==id);clearCapacityError();emit()}
   container.pick=event=>{container.enqueue(event.target.files);event.target.value=''}
   container.drop=event=>{event.preventDefault();container.state.dragging=false;container.enqueue(event.dataTransfer?.files)}
   container.addEventListener('change',event=>{if(event.target!==container)event.stopImmediatePropagation()})

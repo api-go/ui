@@ -17,7 +17,7 @@ state:
   type: Bootstrap contextual type for the dialog and final action button. Earlier buttons use secondary styling.
 
 keyboard:
-  Enter: Activate the focused footer button, or the final action button when focus is elsewhere.
+  Enter: Activate the focused footer button, or the default action when focus is elsewhere. Danger dialogs default to the first action; other dialogs default to the final action.
   Escape: Close the dialog and resolve as cancelled, including before the user clicks a control.
 
 examples:

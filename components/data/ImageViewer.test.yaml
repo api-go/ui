@@ -53,3 +53,12 @@ cases:
       - script: "subject.images=[];await new Promise(r=>setTimeout(r,600));return !subject.state.open"
     after:
       - property: {path: subject.images.length, equals: 0}
+  - name: native SVG loads from the static server
+    attributes: {id: subject, "$.images": "[{src:'/ui/templates/review/assets/cup-front.svg',alt:'Cup front'}]"}
+    actions:
+      - click: '#subject > button'
+      - wait: 350
+    after:
+      - script: |
+          const image=subject.querySelector('img[alt="Cup front"]')
+          return !!image && image.naturalWidth > 0 && !subject.state.error && !subject.state.loading

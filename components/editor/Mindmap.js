@@ -162,8 +162,33 @@ globalThis.Component.register('Mindmap', container => {
     container.selectNode(null)
   }
   container.onKeydown = event => {
-    if (event.target?.matches?.('input,textarea,select,[contenteditable="true"]') || !state.selectedNodeId) return
+    if (event.target?.closest?.('button,input,textarea,select,[contenteditable="true"]')) return
     const node = state.data.nodes.find(item => item.id === state.selectedNodeId)
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) {
+      event.preventDefault()
+      const visible = state.layoutNodes || []
+      const children = id => globalThis.GraphDocument.children(state.data, id)
+      const parent = state.data.edges.find(edge => edge.to === node?.id)?.from
+      const towardChildren = state.data.settings.direction === 'left' ? 'ArrowLeft' : 'ArrowRight'
+      let destination
+      if (!node || event.key === 'Home') destination = visible[0]?.id
+      else if (event.key === towardChildren) destination = children(node.id)[0]?.id
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') destination = parent
+      else {
+        const siblings = children(parent)
+        const index = siblings.findIndex(item => item.id === node.id)
+        destination = siblings[index + (event.key === 'ArrowUp' ? -1 : 1)]?.id
+      }
+      const target = visible.find(item => item.id === destination)
+      if (!target) return
+      container.selectNode(target)
+      const {x, y, scale} = canvas.view
+      const left = x + target.x * scale, top = y + target.y * scale
+      if (left < 0 || top < 0 || left + target.width * scale > viewport.clientWidth || top + target.height * scale > viewport.clientHeight) {
+        canvas.setView({x: (viewport.clientWidth - target.width * scale) / 2 - target.x * scale, y: (viewport.clientHeight - target.height * scale) / 2 - target.y * scale}, true)
+      }
+      return
+    }
     if (!node) return
     if (event.key === 'Tab') { event.preventDefault(); container.addChild(node) }
     else if (event.key === 'Enter') { event.preventDefault(); container.addSibling(node) }
@@ -196,16 +221,17 @@ globalThis.Component.register('Mindmap', container => {
   render(true)
   globalThis.DOMDisposer.add(container, () => { clearTimeout(renderTimer); canvas.destroy(); document.removeEventListener('pointerdown', outsidePointer); modal()?.removeEventListener('keydown', container.onEditorKeydown); document.removeEventListener('keydown', outsideEditorEscape) })
 }, globalThis.Util.makeDom(/*html*/`
-<div class="mindmap-root d-flex flex-column h-100 border rounded overflow-hidden bg-body" tabindex="0" $onkeydown="this.onKeydown(event)">
+<div class="mindmap-root d-flex flex-column h-100 border rounded overflow-hidden bg-body" role="region" aria-label="{#Mindmap#}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home" tabindex="0" $onkeydown="this.onKeydown(event)">
+  <span class="visually-hidden" role="status" $text="this.state.data.nodes.find(node=>node.id===this.state.selectedNodeId)?.title||''"></span>
   <div $if="this.hasAttribute('toolbar')" slot-id="toolbar" class="d-flex align-items-center gap-2 border-bottom px-2 py-2 bg-body">
     <div class="btn-group " role="group" aria-label="{#Direction#}">
-      <button type="button" class="mindmap-direction mindmap-direction-left" $class="'btn '+(this.state.data.settings?.direction==='left'?'btn-secondary':'btn-outline-secondary')" $onclick="this.setDirection('left')" title="{#Expand left#}"><i class="bi bi-diagram-3"></i></button>
-      <button type="button" class="mindmap-direction mindmap-direction-right" $class="'btn '+(this.state.data.settings?.direction==='right'?'btn-secondary':'btn-outline-secondary')" $onclick="this.setDirection('right')" title="{#Expand right#}"><i class="bi bi-diagram-3"></i></button>
+      <button type="button" class="mindmap-direction mindmap-direction-left" $class="'btn '+(this.state.data.settings?.direction==='left'?'btn-secondary':'btn-outline-secondary text-body-secondary')" $aria-pressed="String(this.state.data.settings?.direction==='left')" $onclick="this.setDirection('left')" title="{#Expand left#}" aria-label="{#Expand left#}"><i class="bi bi-diagram-3" aria-hidden="true"></i></button>
+      <button type="button" class="mindmap-direction mindmap-direction-right" $class="'btn '+(this.state.data.settings?.direction==='right'?'btn-secondary':'btn-outline-secondary text-body-secondary')" $aria-pressed="String(this.state.data.settings?.direction==='right')" $onclick="this.setDirection('right')" title="{#Expand right#}" aria-label="{#Expand right#}"><i class="bi bi-diagram-3" aria-hidden="true"></i></button>
     </div>
-    <button type="button" class="mindmap-fit btn  btn-outline-secondary" $onclick="this.fit()" title="{#Fit map#}"><i class="bi bi-bounding-box"></i></button>
+    <button type="button" class="mindmap-fit btn  btn-outline-secondary text-body-secondary" $onclick="this.fit()" title="{#Fit map#}" aria-label="{#Fit map#}"><i class="bi bi-bounding-box" aria-hidden="true"></i></button>
     <div class="flex-grow-1"></div>
     <span $if="this.state.selectedNodeId" class="small text-muted d-none d-lg-inline">Tab {#child#} · Enter {#sibling#} · Space {#preview#}</span>
-    <button $if="!this.hasAttribute('nosave')" type="button" class="mindmap-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i class="bi bi-save me-1"></i>{#Save#}</button>
+    <button $if="!this.hasAttribute('nosave')" type="button" class="mindmap-save" $class="'btn  '+(this.state.dirty?'btn-primary':'btn-outline-secondary')" $disabled="!this.state.dirty || this.state.saving" $onclick="this.save()"><i class="bi bi-save me-1" aria-hidden="true"></i>{#Save#}</button>
   </div>
   <div class="graph-viewport flex-grow-1 position-relative overflow-hidden bg-body-tertiary" $onclick="this.onCanvasClick(event)">
     <div class="graph-scene position-absolute">
@@ -217,7 +243,7 @@ globalThis.Component.register('Mindmap', container => {
               <div class="flex-grow-1 min-w-0"><div class="mindmap-node-title fw-semibold" $text="node.title"></div><div $if="node.content" class="mindmap-node-content small text-muted" $text="node.content"></div></div>
             </div>
             <div slot-id="node-actions" class="mindmap-node-actions position-absolute d-flex gap-1">
-              <button $if="GraphDocument.children(this.state.data,node.id).length" type="button" class="btn  btn-outline-secondary rounded-circle p-0" title="{#Collapse#}" $onclick="event.stopPropagation();this.toggleNode(node)"><i $class="'bi '+(node.collapsed?'bi-chevron-right':'bi-chevron-down')"></i></button>
+              <button $if="GraphDocument.children(this.state.data,node.id).length" type="button" class="btn  btn-outline-secondary text-body-secondary rounded-circle p-0" $title="node.collapsed?'{#Expand#}':'{#Collapse#}'" $aria-label="node.collapsed?'{#Expand#}':'{#Collapse#}'" $aria-expanded="String(!node.collapsed)" $onclick="event.stopPropagation();this.toggleNode(node)"><i $class="'bi '+(node.collapsed?'bi-chevron-right':'bi-chevron-down')"></i></button>
             </div>
           </article>
         </template>
@@ -235,6 +261,7 @@ globalThis.Component.register('Mindmap', container => {
 </div>
 `), globalThis.Util.makeDom(/*html*/`<style>
   Mindmap { display:block; min-height:360px; }
+  Mindmap.flex-fill { min-height:0; }
   Mindmap .graph-viewport { touch-action:none; cursor:grab; }
   Mindmap .graph-viewport.graph-panning { cursor:grabbing; }
   Mindmap .graph-scene { left:0; top:0; }

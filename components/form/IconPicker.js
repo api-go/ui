@@ -22,9 +22,14 @@ globalThis.Component.register('IconPicker', container => {
                 container.state.filteredIcons = keyword ? BOOTSTRAP_ICONS.filter(icon => icon.includes(keyword)) : BOOTSTRAP_ICONS
         })
 
+        container._close = () => {
+                container.state.open = false
+                container.querySelector('.dropdown-toggle')?.focus()
+        }
+
         container._selectIcon = (icon) => {
                 container.state.value = icon
-                container.state.open = false
+                container._close()
                 container.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: icon }))
         }
 
@@ -45,8 +50,8 @@ globalThis.Component.register('IconPicker', container => {
     window.addEventListener('click', onGlobalClick)
     container.addEventListener('remove', () => window.removeEventListener('click', onGlobalClick))
 }, globalThis.Util.makeDom(/*html*/`
-<div class="dropdown w-100">
-  <button $class="btn btn-outline-secondary dropdown-toggle w-100 d-flex align-items-center justify-content-between px-2 \${this.sm ? 'btn-sm' : ''}" type="button" $onclick="this._toggle()">
+<div class="dropdown w-100" $onkeydown="if(event.key==='Escape' &amp;&amp; this.state.open){event.stopPropagation();this._close()}">
+  <button $class="btn btn-outline-secondary dropdown-toggle w-100 d-flex align-items-center justify-content-between px-2 \${this.sm ? 'btn-sm' : ''}" type="button" $aria-expanded="String(this.state.open)" $onclick="this._toggle()">
     <span class="d-flex align-items-center overflow-hidden">
         <i $if="this.state.value" $class="bi bi-\${this.state.value} me-2"></i>
         <span class="text-truncate" $text="this.state.value || '{#Select Icon#}'"></span>
@@ -56,7 +61,7 @@ globalThis.Component.register('IconPicker', container => {
     <input type="text" $class="form-control mb-2 \${this.sm ? 'form-control-sm' : ''}" placeholder="{#Search icons...#}" $bind="this.state.search" $onclick="event.stopPropagation()">
     <div class="d-flex flex-wrap gap-1 overflow-auto p-1" style="flex: 1" $onclick="event.stopPropagation()">
         <template $each="this.state.filteredIcons" as="icon">
-            <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center" $onclick="this._selectIcon(icon)" $title="icon" >
+            <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center" $onclick="this._selectIcon(icon)" $title="icon" $aria-label="icon" >
                 <i $class="bi bi-\${icon}"></i>
             </button>
         </template>
@@ -66,6 +71,7 @@ globalThis.Component.register('IconPicker', container => {
 </div>
 `), globalThis.Util.makeDom(/*html*/`<style>
     IconPicker { display: block; }
+    IconPicker .btn-outline-secondary:not(:disabled,:hover,:focus-visible,:active) { color:var(--bs-secondary-color); }
     IconPicker .dropdown-menu { left: 0; }
     IconPicker .btn-outline-light:hover { background-color: var(--bs-primary-bg-subtle); border-color: var(--bs-primary); }
 </style>`))

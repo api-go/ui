@@ -10,6 +10,8 @@ attributes:
   horizontal: boolean
   inline: boolean
   nobutton: boolean
+  form-id: Optional native form ID. An external submit button can reference it via its HTML form attribute.
+  submit-block: Render the native submit button at full width.
   submitlabel: string
   columns: 'Preferred field columns, integer 1 through 4. Explicitly setting this opts into column layout with top labels by default. Actual columns adapt to the AutoForm host width. Missing defaults to legacy layout; invalid counts fall back to 1.'
 
@@ -127,6 +129,7 @@ examples:
     <AutoForm $.state.data="data" $.state.schema="schema"></AutoForm>
 
 rules:
+  - A standalone switch in a vertical form shares a row with its label. The label is on the left and the switch is aligned to the right.
   - Inherits global ui-sm/ui-lg density; existing sm attribute remains an explicit small-size compatibility choice. Density changes recalculate host column capacity without remounting fields.
   - Below 36rem of actual host width, horizontal labels stack above controls, including the legacy forced horizontal mode.
   - Column layout is enabled by an explicit columns attribute, a preferred count greater than 1, a group, or a colspan hint. Without these, existing horizontal/vertical/inline layouts remain unchanged.
@@ -135,7 +138,7 @@ rules:
   - A group is layout metadata, not a nested object or another AutoForm. Conditions use the same this.data as fields. appendTo only targets a preceding root within the same group/ungrouped section.
   - Data field names stay unique across the complete form, including sibling groups. A group's optional label is presentation and is never a data key.
   - Native reportValidity identifies and focuses invalid controls before submit. Validation failure emits no submit event, makes no request and does not create an overlapping Toast; keep the save action available for correction and retry.
-  - appendTo is AutoForm layout metadata, not a control setting.
+  - appendTo is AutoForm layout metadata, not a control setting. Use type button with appendTo for a field action. The label and disabled may be functions, and action receives the form data. The button never submits the form.
   - An appended field references a preceding root field directly; chains are not resolved.
   - The root provides the shared label, and every grouped control keeps its own name, condition, settings, and data binding.
   - DatePicker setting.rangeEnd remains independent and may be used with or without appendTo controls.

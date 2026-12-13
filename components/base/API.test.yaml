@@ -32,6 +32,16 @@ cases:
       - property: { path: subject.response.ok, equals: true }
       - property: { path: subject.response.status, equals: 200 }
       - event: { name: response, count: 1 }
+  - name: automatic failure reports the error and clears loading
+    attributes: { id: subject, auto: true, ".request.noui": "true" }
+    actions:
+      - script: |
+          const failed=new Promise(resolve=>subject.addEventListener('error',resolve,{once:true}))
+          subject.request.url='/admin/ui-check-fixture-missing'
+          await failed
+    after:
+      - property: { path: subject.response.loading, equals: false }
+      - event: { name: error, count: 1 }
   - name: failed request response and error event
     attributes: { id: subject }
     slots: {}

@@ -32,3 +32,12 @@ cases:
       - call: { method: destroy }
     after:
       - property: { path: subject.instance, equals: null }
+  - name: legend buttons toggle series and preserve focus
+    attributes: { id: subject, legend: buttons, "$.state.config": testData.config }
+    before:
+      - dom: { selector: '#subject button[aria-pressed="true"]', count: 1 }
+    actions:
+      - script: "const button = subject.querySelector('button'); button.focus(); button.click()"
+    after:
+      - script: "return !subject.instance.isDatasetVisible(0) && document.activeElement === subject.querySelector('button')"
+      - dom: { selector: '#subject button[aria-pressed="false"]', count: 1 }

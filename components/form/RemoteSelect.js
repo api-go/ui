@@ -82,7 +82,13 @@ globalThis.Component.register('RemoteSelect', container => {
   }
   container.remove=value=>{if(container.isDisabled()||!values().includes(String(value)))return;container.state.value=multiple?values().filter(item=>item!==String(value)):'';container.state.query='';container.state.error='';resolveVersion++;resolveController?.abort();container.state.resolving=false;emit()}
   container.clear=()=>{if(container.isDisabled())return;cancelSearch();resolveVersion++;resolveController?.abort();container.state.value=multiple?[]:'';container.state.query='';container.state.options=[];container.state.error='';container.state.resolving=false;container.state.open=false;emit()}
-  container.retry=()=>retryKind==='resolve'?resolveSelected():container.search()
+  container.retry=()=>{
+    if(retryKind==='resolve')return resolveSelected()
+    if(container.isDisabled())return
+    container.state.open=true
+    container.querySelector('[role="combobox"]')?.focus()
+    return container.search()
+  }
   container.keydown=event=>{
     if(event.isComposing||container.isDisabled())return
     if(event.key==='Escape'){if(container.state.open){event.preventDefault();event.stopPropagation();container.close()}return}
@@ -111,7 +117,7 @@ globalThis.Component.register('RemoteSelect', container => {
   <span class="d-inline-flex align-items-center border rounded px-2 gap-1 bg-body" $each="this.state.selected" as="selected" key="value"><span $text="selected.label"></span><button class="btn btn-link text-body-secondary px-1 py-0" type="button" $disabled="this.isDisabled()" $aria-label="'{#Remove#} '+selected.label" $onclick="this.remove(selected.value)"><i class="bi bi-x" aria-hidden="true"></i></button></span>
  </div>
  <div class="input-group">
-  <input class="form-control" role="combobox" autocomplete="off" data-no-changebind aria-autocomplete="list" $aria-label="this.label" $aria-expanded="this.state.open?'true':'false'" $aria-controls="this.listId" $aria-activedescendant="this.state.open&&this.state.active>=0?this.listId+'-'+this.state.active:''" $aria-busy="this.state.loading||this.state.resolving?'true':'false'" $disabled="this.isDisabled()" $bind="this.state.query" $placeholder="this.placeholder||'{#Search#}'" $onfocus="this.open()" $oninput="this.schedule(thisNode.value)" $onkeydown="this.keydown(event)">
+  <input class="form-control" role="combobox" autocomplete="off" data-no-changebind aria-autocomplete="list" $aria-label="this.label" $aria-expanded="this.state.open?'true':'false'" $aria-controls="this.listId" $aria-activedescendant="this.state.open&&this.state.active>=0?this.listId+'-'+this.state.active:''" $aria-busy="this.state.loading||this.state.resolving?'true':'false'" $disabled="this.isDisabled()" $bind="this.state.query" $placeholder="this.placeholder||'{#Search#}'" $onfocus="if(!this.state.open)this.open()" $oninput="this.schedule(thisNode.value)" $onkeydown="this.keydown(event)">
   <button $if="this.state.selected.length||this.state.query" type="button" class="btn btn-outline-secondary" aria-label="{#Clear#}" $disabled="this.isDisabled()" $onclick="this.clear()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
  </div>
  <div $if="this.state.open&&!this.state.error" class="dropdown-menu show w-100 shadow">

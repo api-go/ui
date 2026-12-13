@@ -6,7 +6,7 @@ purpose: Accessible retained step panels with validation before advancing and ho
 properties:
   steps: 'Nonempty array of unique {id,label}; changing configuration invalidates pending validation.'
   value: 'Active step id. Bind to Hash when reload/copy should restore a step. External assignment is silent; missing/unknown ids fall back to the first configured step.'
-  validator: 'Optional async (step,signal)=>error text or empty. Host owns cross-field rules and one shared draft. Native controls/AutoForms in active panel are validated first.'
+  validator: 'Optional async (step,signal)=>error text or empty. Host owns cross-field rules and one shared draft. Visible, interactive native controls and AutoForms in the active panel are validated first. Closed overlays and inert regions do not participate.'
 methods:
   go: 'await go(id): backwards directly; forwards only one step after validation; returns boolean.'
   next: 'await next(): validated forward navigation.'

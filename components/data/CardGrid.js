@@ -12,7 +12,7 @@ globalThis.Component.register('CardGrid', container => {
 	Object.assign(state, {list: Array.isArray(state.list) ? state.list : [], selected: [], total: 0, query: '', sort: '', filter: '', sortoptions: state.sortoptions || state.sortOptions || [], filteroptions: state.filteroptions || state.filterOptions || [], loading: false, saving: false, editor: null, editorOpen: false})
 	if (!api) state._source = [...state.list]
 	let internalList = false
-	const assignList = value => { internalList = true; state.list = value; internalList = false }
+	const assignList = value => { internalList = true; state.list = value; internalList = false; reconcileSelection(value) }
 	const key = item => String(item?.[idField] ?? '')
 	container.keyOf = key
 	container._items = new Map()
@@ -20,6 +20,12 @@ globalThis.Component.register('CardGrid', container => {
 	const selectedKeys = () => new Set((state.selected || []).map(key))
 	const publishSelection = () => container.dispatchEvent(new CustomEvent('selectionchange', {detail: container.getSelectedItems()}))
 	const setSelection = items => { state.selected = [...items]; publishSelection() }
+	const reconcileSelection = list => {
+		anchor = -1
+		const keys = selectedKeys()
+		const remaining = list.filter(item => keys.has(key(item)))
+		if (remaining.length !== keys.size) setSelection(remaining)
+	}
 	const sortList = list => {
 		const raw = activeSort, descending = raw.startsWith('-'), field = descending ? raw.slice(1) : raw
 		if (!field) return list
@@ -77,7 +83,6 @@ globalThis.Component.register('CardGrid', container => {
 				state.total = list.length
 			}
 			assignList(sortList(list).slice(0, limit)); container.bindToolbarOptions()
-			const available = new Set(state.list.map(key)); state.selected = (state.selected || []).filter(item => available.has(key(item)))
 			container.dispatchEvent(new CustomEvent('load', {detail: {list: state.list, total: state.total}}))
 		} catch (error) { globalThis.Toast?.show(error.message || String(error), {type: 'danger'}); container.dispatchEvent(new CustomEvent('loaderror', {detail: error})) }
 		finally { if (version === request) state.loading = false }
@@ -148,7 +153,11 @@ globalThis.Component.register('CardGrid', container => {
 	}
 	container.finishSelectionBox = () => { if (!drag) return; drag = null; const box = container.querySelector('.card-grid-selection-box'); if (box) box.hidden = true; publishSelection() }
 	container.titleOf = item => String(item?.[titleField] ?? item?.label ?? key(item))
-	container.state.__watch('list', value => { if (!api && !internalList && Array.isArray(value)) state._source = [...value] })
+	container.state.__watch('list', value => {
+		if (internalList || !Array.isArray(value)) return
+		if (!api) state._source = [...value]
+		reconcileSelection(value)
+	})
 	container.state.__watch('params', () => container.reload())
 	container.state.__watch('sort', value => { if (value !== undefined) activeSort=String(value || ''); container.reload() })
 	container.state.__watch('filter', value => { if (value !== undefined) activeFilter=String(value || ''); container.reload() })
@@ -180,10 +189,16 @@ globalThis.Component.register('CardGrid', container => {
 	</div>
 	<div class="card-grid-surface position-relative flex-fill overflow-auto p-3">
 		<div $if="this.state.loading" class="position-absolute top-50 start-50 translate-middle spinner-border text-primary"></div>
-		<div $if="!this.state.loading && !this.state.list?.length" class="h-100 d-flex align-items-center justify-content-center text-body-secondary"><div slot-id="empty">{#No items#}</div></div>
+		<div $if="!this.state.loading && !this.state.list?.length" class="py-4 text-center text-body-secondary"><div slot-id="empty" role="status">{#No items#}</div></div>
 		<div class="card-grid-items">
-			<template $each="this.state.list || []" key="id"><article $data-key="this.rememberItem(item)" $data-item="JSON.stringify(item)" $class="'card-grid-card card bg-body-tertiary border position-relative ' + (this.isSelected(item)?'card-grid-selected':'')" $onpointerdown="this.onCardPointerDown(item,event)" $ondblclick="this.onCardDoubleClick(item,event)">
-				<div class="card-grid-actions position-absolute top-0 end-0 p-1 d-flex gap-1"><button $if="this.hasAttribute('editable')" class="btn  btn-link p-1" title="{#Edit#}" $onclick="event.stopPropagation();this.openEditor(item)"><i class="bi bi-pencil"></i></button><button $if="this.hasAttribute('editable')" class="btn  btn-link text-danger p-1" title="{#Delete#}" $onclick="this.removeOne(item,event)"><i class="bi bi-trash"></i></button></div>
+			<template $each="this.state.list || []" key="id"><article $data-key="this.rememberItem(item)" $data-item="JSON.stringify(item)" $class="'card-grid-card card bg-body-tertiary position-relative ' + (this.isSelected(item)?'card-grid-selected':'')" $onpointerdown="this.onCardPointerDown(item,event)" $ondblclick="this.onCardDoubleClick(item,event)">
+				<div class="card-grid-actions position-absolute top-0 end-0 p-1 d-flex gap-1">
+					<label class="btn btn-sm btn-link p-2 lh-1 d-inline-flex align-items-center bg-body" $onpointerdown="event.stopPropagation()">
+						<input type="checkbox" class="form-check-input m-0" $aria-label="'{#Select item#}: '+this.titleOf(item)" $.checked="this.isSelected(item)" $onchange="this.selectItem(item,{ctrlKey:true})">
+					</label>
+					<button $if="this.hasAttribute('editable')" class="btn btn-link p-1" title="{#Edit#}" $onclick="event.stopPropagation();this.openEditor(item)"><i class="bi bi-pencil"></i></button>
+					<button $if="this.hasAttribute('editable')" class="btn btn-link text-danger p-1" title="{#Delete#}" $onclick="this.removeOne(item,event)"><i class="bi bi-trash"></i></button>
+				</div>
 				<div slot-id="card" class="card-body p-3 overflow-hidden"><strong class="d-block text-truncate pe-4" $text="this.titleOf(item)"></strong></div>
 			</article></template>
 		</div>
@@ -200,11 +215,13 @@ globalThis.Component.register('CardGrid', container => {
 	.card-grid-root { min-height:0; user-select:none; }
 	.card-grid-toolbar { flex:0 0 auto; min-height:var(--ui-toolbar-height,48px); }
 	.card-grid-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,320px)); gap:var(--ui-section-gap,1.5rem); justify-content:space-evenly; align-content:start; }
-	.card-grid-card { min-width:0; min-height:112px; cursor:default; border-width:2px !important; transition:border-color .12s,box-shadow .12s,background-color .12s; }
+	.card-grid-card { min-width:0; min-height:112px; cursor:default; transition:border-color .12s,box-shadow .12s,background-color .12s; }
+	CardGrid .card-grid-root .card-grid-card:not(.card-grid-selected,:hover) { border-color:var(--bs-border-color-translucent) !important; }
 	.card-grid-card:hover:not(.card-grid-selected) { border-color:var(--bs-secondary-color) !important; box-shadow:0 .125rem .35rem rgba(0,0,0,.08); }
 	.card-grid-card.card-grid-selected { border-color:var(--bs-primary) !important; background:rgba(var(--bs-primary-rgb),.10) !important; box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb),.16); }
-	.card-grid-actions { opacity:0; transition:opacity .15s; z-index:2; }
-	.card-grid-card:hover .card-grid-actions, .card-grid-card:focus-within .card-grid-actions { opacity:1; }
+	.card-grid-actions { z-index:2; }
+	.card-grid-actions > button { opacity:0; transition:opacity .15s; }
+	.card-grid-card:hover .card-grid-actions > button, .card-grid-card:focus-within .card-grid-actions > button { opacity:1; }
 	.card-grid-selection-box { pointer-events:none; z-index:10; }
 	@media (max-width:575.98px) { .card-grid-items { grid-template-columns:1fr; } .card-grid-toolbar { padding-inline:.5rem !important; } }
 </style>

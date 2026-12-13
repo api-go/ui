@@ -8,7 +8,12 @@ attributes:
   max: 'Maximum desktop sidebar width in pixels; default 560; never below min.'
   main-min: 'Reserved main width in pixels; default 240.'
   breakpoint: 'Positive narrow threshold in pixels, default768; also respects min+main-min+9.'
+  toggle-in: ID of an already-mounted Nav that receives the narrow drawer button before its brand. SplitPane owns the button and restores focus after close. If the target is unavailable, the local button follows the normal notoggle rule.
+  sidebar-label: Optional label for the sidebar, its narrow drawer heading and its toggle button.
+  toggle-icon: Bootstrap Icons name for the drawer button, default list.
   notoggle: 'Hide the built-in narrow list icon when the parent provides a toggle using show/toggle.'
+properties:
+  trigger: 'Optional external drawer toggle element. Focus returns to it after the narrow drawer closes.'
 binding:
   behavior: 'A positive finite number sets preferred desktop sidebar width. Bind to a stable LocalStorage field to persist preference. User resize emits change; narrow mode and container shrink do not overwrite the preference.'
 state:
@@ -24,6 +29,7 @@ events:
   change: 'Final desktop sidebar width in pixels, for two-way binding.'
   panechange: 'sidebar or main after a narrow switch control or show() call.'
 slots:
+  drawer-header: 'Optional content before the narrow drawer close button. It is hidden in desktop mode.'
   sidebar: 'Master/list region. A sole child fills its region.'
   main: 'Detail/editor region. A sole child fills its region.'
 rules:
@@ -31,12 +37,12 @@ rules:
   - Desktop width is clamped to preserve main-min. When both panes cannot fit, switch to narrow mode.
   - Narrow mode keeps main visible, hides the resizer and offers one named list icon. Bootstrap offcanvas owns backdrop, Escape and focus trapping; a close control remains outside the replaceable sidebar slot. Closing updates pane and returns focus. No Browse/Detail tab row.
   - Host owns navigation guards. Use route binding for state.pane if switching resources must restore a particular pane.
-  - Each region should contain Pane or another bounded component. It does not scroll the document.
+  - Put a bounded component or a flex child with overflow-auto in each region. SplitPane does not scroll the document.
   - Missing or invalid positive numeric attributes fall back to defaults.
 examples:
   master_detail: |
     <SplitPane $bind="LocalStorage.ordersSidebarWidth" $.state.pane="Hash.order ? 'main' : 'sidebar'">
-      <Pane slot="sidebar" scroll="none"><List slot="content" auto-select $bind="Hash.order" $.state.list="orders"></List></Pane>
-      <Pane slot="main"><div slot="content" class="p-3">Order details</div></Pane>
+      <List slot="sidebar" auto-select $bind="Hash.order" $.state.list="orders"></List>
+      <div slot="main" class="overflow-auto p-3">Order details</div>
     </SplitPane>
 tests: [SplitPane.test.yaml]

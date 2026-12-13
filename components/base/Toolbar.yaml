@@ -1,0 +1,13 @@
+name: Toolbar
+kind: component
+src: /ui/components/base/Toolbar.js
+dependencies: [Disposer]
+purpose: Single-row density-aware tools and actions with measured overflow for marked tools.
+slots:
+  tools: Use a template with inline controls. Mark optional controls with data-toolbar-item; unmarked controls stay visible.
+  actions: Use a template for fixed controls at the end of the row.
+rules:
+  - Optional controls overflow in source order and remain the same DOM nodes, with their existing bindings. Focus moves to More tools when a focused control is folded, and returns to the first available restored control when the focused More tools button disappears.
+  - Give flexible controls a minimum usable width. Keep the number of fixed actions small.
+  - Add border-bottom to the host when a separator is needed. Use ui-toolbar-footer with border-top to align bottom toolbars across adjacent panes. Composite components use ui-toolbar-sized to inherit the same density-aware height.
+tests: [Toolbar.test.yaml]

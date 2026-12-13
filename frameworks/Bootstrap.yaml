@@ -16,7 +16,7 @@ config:
   colors: 'Bootstrap.config({ primary: "#6f42c1", success: "#198754", bodyTertiaryBg: "#f8f9fa" }) patches Bootstrap 5.3 color and semantic CSS variables plus related component colors; primary also drives links and btn-link states.'
   semantic_colors: 'Supports bodyColor/bodyBg, bodySecondaryColor/bodySecondaryBg, bodyTertiaryColor/bodyTertiaryBg, bodyEmphasisColor, headingColor, borderColor, borderColorTranslucent, linkColor and linkHoverColor ( kebab-case keys are also accepted). Unspecified secondary/tertiary layers remain Bootstrap defaults.'
   theme_palettes: 'Use light: { ... } and dark: { ... } for theme-specific palettes. Their variables are scoped to [data-bs-theme] and take effect immediately when darkMode or bindDarkMode changes.'
-  presets: 'Bootstrap.themes includes steady, clean, soft and cool presets, all retaining brand primary #a855f7 and both light/dark palettes. Bootstrap.useTheme(name, overrides?) applies one immediately; overrides are merged into the selected preset. Bootstrap.addTheme(name, theme) registers a custom preset.'
+  presets: 'Bootstrap.themes includes steady, clean, soft and cool presets, all sharing brand primary #9339df and providing light/dark palettes. Primary buttons derive their fill and contrast text from the theme primary. Bootstrap.useTheme(name, overrides?) applies one immediately; overrides are merged into the selected preset. Bootstrap.addTheme(name, theme) registers a custom preset.'
   dark_mode: 'Bootstrap.config({ darkMode: true }) sets data-bs-theme.'
   bind_dark_mode: 'Bootstrap.config({ bindDarkMode: [LocalStorage, "darkMode"] }) reacts to a state key.'
 

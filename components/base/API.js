@@ -48,7 +48,8 @@ const APIComponent = globalThis.Component.register('API', container => {
                                 container.dispatchEvent(new CustomEvent('response', { detail: resp, bubbles: false }))
                                 resolve(resp)
                         }).catch(err => {
-                                if (!opt.noui) globalThis.Toast?.show(err.message, { type: 'danger' })
+                                container.response.loading = false
+                                if (!req.noui) globalThis.Toast?.show(err.message, { type: 'danger' })
                                 container.dispatchEvent(new CustomEvent('error', { detail: err, bubbles: true }))
                                 reject(err)
                         })
@@ -59,7 +60,7 @@ const APIComponent = globalThis.Component.register('API', container => {
                 if (!container.hasAttribute('auto') || !container.request.url) return
                 if (_autoTimer) return
                 _autoTimer = Promise.resolve().then(() => {
-                        container.do()
+                        container.do().catch(() => {})
                         _autoTimer = null
                 })
         })

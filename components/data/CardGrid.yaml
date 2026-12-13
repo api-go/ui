@@ -30,7 +30,7 @@ state:
   saving: Whether an editor save is in flight.
 
 selection:
-  behavior: Click replaces selection; Ctrl/Command-click toggles; Shift-click selects the anchor range; dragging empty canvas draws an intersection selection box.
+  behavior: Each card checkbox toggles its selection by pointer or keyboard. Click the card body to replace selection, Ctrl/Command-click to toggle, Shift-click to select the anchor range, or drag on empty canvas to draw an intersection selection box.
 
 slots:
   card: Repeated card body with item in scope.

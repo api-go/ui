@@ -1,11 +1,16 @@
 name: Calendar
 kind: component
 src: /ui/components/data/Calendar.js
+dependencies: [Disposer]
 purpose: Local-date month grid and week/day agendas with host-owned events and navigation state.
 properties:
   value: Selected local YYYY-MM-DD date, bindable; invalid dates ignored. External assignment is silent.
+  locale: Optional BCP 47 tag for formatted date headings and weekdays. Invalid values fall back to the browser locale. Changing locale preserves the date and range.
   mode: month (default), week or day; external assignment silent.
   events: 'Array {id,start,end?,title,summary?}. ISO local date or local datetime; no implicit UTC conversion. Date-only end is inclusive; datetime end at midnight (including zero seconds/fraction) is exclusive. Backend/range adapter owns timezone normalization and booking validation.'
+accessibility:
+  keyboard: The selected date is the month grid's Tab stop. Use arrow keys to move by day or week.
+
 methods:
   range: 'range()=>{start,end,mode}, end exclusive. Monday-first week; month grid always six weeks.'
   select: select(date) publishes change and rangechange.

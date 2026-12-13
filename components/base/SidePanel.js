@@ -6,7 +6,7 @@ globalThis.Component.register('SidePanel', container => {
 	if (state.tabs === undefined) state.tabs = []
 	if (state.active === undefined) state.active = ''
 	if (state.open === undefined) state.open = false
-	let normalizing = false, returnFocus = null
+	let normalizing = false, returnFocus = null, tabFrame
 	const validate = tabs => {
 		if (!Array.isArray(tabs) || tabs.some(tab => !tab || typeof tab.id !== 'string' || !tab.id) || new Set(tabs.map(tab => tab.id)).size !== tabs.length) throw new TypeError('SidePanel tabs require unique non-empty string ids')
 	}
@@ -26,6 +26,15 @@ globalThis.Component.register('SidePanel', container => {
 				section.setAttribute('aria-labelledby', container.tabID(id))
 			}
 		} finally { normalizing = false }
+		cancelAnimationFrame(tabFrame)
+		if (state.open && !state.single) tabFrame = requestAnimationFrame(() => {
+			const list = container.querySelector('[role="tablist"]')
+			const item = document.getElementById(container.tabID(state.active))?.parentElement
+			if (!list || !item || list.scrollWidth <= list.clientWidth) return
+			const viewport = list.getBoundingClientRect(), bounds = item.getBoundingClientRect()
+			if (bounds.right > viewport.right) list.scrollLeft += bounds.right - viewport.right
+			else if (bounds.left < viewport.left) list.scrollLeft += bounds.left - viewport.left
+		})
 	}
 	container.tabID = id => container.panelID + '-tab-' + encodeURIComponent(id)
 	container.tabPaneID = id => container.panelID + '-pane-' + encodeURIComponent(id)
@@ -74,19 +83,19 @@ globalThis.Component.register('SidePanel', container => {
 	container.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing && state.open) { event.preventDefault(); container.toggle(false) } })
 	const stop = ['tabs', 'active', 'open'].map(key => state.__watch(key, sync))
 	const observer = new MutationObserver(sync); observer.observe(content, { childList: true, subtree: true })
-	DOMDisposer.add(container, () => { observer.disconnect(); stop.forEach(unwatch => unwatch()) })
+	DOMDisposer.add(container, () => { cancelAnimationFrame(tabFrame); observer.disconnect(); stop.forEach(unwatch => unwatch()) })
 	sync()
 }, Util.makeDom(/*html*/`
-<aside class="bg-body text-body border shadow d-flex flex-column" role="complementary" aria-label="Side panel" $.hidden="!this.state.open" $.inert="!this.state.open">
+<aside class="bg-body text-body border shadow d-flex flex-column" role="complementary" aria-label="{#Side panel#}" $.hidden="!this.state.open" $.inert="!this.state.open">
   <header class="d-flex align-items-center border-bottom bg-body-tertiary px-2 pt-2 gap-1 flex-shrink-0">
-    <div $if="!this.state.single" class="nav nav-tabs border-0 flex-nowrap flex-fill overflow-x-auto" role="tablist" aria-label="Panel tabs">
+    <div $if="!this.state.single" class="nav nav-tabs border-0 flex-nowrap flex-fill overflow-x-auto" role="tablist" aria-label="{#Panel tabs#}">
       <div $each="this.state.tabs" as="tab" key="id" class="d-flex align-items-center flex-shrink-0">
         <button type="button" role="tab" class="nav-link text-nowrap" $class="this.state.active===tab.id?'active':''" $id="this.tabID(tab.id)" $aria-controls="this.tabPaneID(tab.id)" $aria-selected="this.state.active===tab.id?'true':'false'" $tabindex="this.state.active===tab.id?0:-1" $onclick="this.openTab(tab.id)" $onkeydown="this.tabKey(event)"><i $if="tab.icon" aria-hidden="true" $class="'bi bi-'+tab.icon+' me-1'"></i><span $text="tab.label||tab.id"></span></button>
-        <button type="button" class="btn  btn-link text-body-secondary px-1" $aria-label="'Close tab: '+(tab.label||tab.id)" $onclick="this.closeTab(tab.id)"><i class="bi bi-x" aria-hidden="true"></i></button>
+        <button type="button" class="btn  btn-link text-body-secondary px-1" $aria-label="'{#Close tab#}: '+(tab.label||tab.id)" $onclick="this.closeTab(tab.id)"><i class="bi bi-x" aria-hidden="true"></i></button>
       </div>
     </div>
     <span $if="this.state.single" class="flex-fill text-truncate pb-2" $text="this.state.tabs.find(tab=>tab.id===this.state.active)?.label||''"></span>
-    <button type="button" class="btn  btn-link text-body-secondary mb-2" aria-label="Close panel" $onclick="this.state.single?this.closeTab():this.toggle(false)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    <button type="button" class="btn  btn-link text-body-secondary mb-2" aria-label="{#Close panel#}" $onclick="this.state.single?this.closeTab():this.toggle(false)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
   </header>
   <div slot-id="content" data-panel-content class="d-flex flex-column flex-fill h-100 overflow-auto" style="min-height:0"></div>
 </aside>

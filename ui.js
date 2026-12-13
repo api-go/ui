@@ -1,6 +1,6 @@
 (() => {
   // Updated by `npm run build`. Source files stay directly executable.
-  const build = { version: 'mwarzy4h', files: {"frameworks/Bootstrap.js":"mwapf28l","frameworks/State.js":"mv92v8qg","libraries/ChartJS.js":"mrpzd5nk","libraries/CodeMirror.js":"mwarzxxm","libraries/CodeMirrorCPP.js":"mwarzy0w","libraries/CodeMirrorCSS.js":"mwarzy0w","libraries/CodeMirrorGo.js":"mwarzy35","libraries/CodeMirrorHTML.js":"mwarzy3s","libraries/CodeMirrorJSON.js":"mwarzy0w","libraries/CodeMirrorJava.js":"mwarzy0w","libraries/CodeMirrorJavaScript.js":"mwarzy0w","libraries/CodeMirrorMarkdown.js":"mwarzy4h","libraries/CodeMirrorPlain.js":"mwarzxxz","libraries/CodeMirrorPython.js":"mwarzy0w","libraries/CodeMirrorRust.js":"mwarzy0w","libraries/CodeMirrorSQL.js":"mwarzxyy","libraries/CodeMirrorShell.js":"mwarzxyy","libraries/CodeMirrorTypeScript.js":"mwarzy0w","libraries/CodeMirrorXML.js":"mwarzy35","libraries/CodeMirrorYAML.js":"mwarzy0w","libraries/Markdown.js":"mwarzy37","libraries/SortableJS.js":"mrpzd5nk","utilities/Disposer.js":"mv92v8qg","utilities/DrawerFrame.js":"mvulanoo","utilities/Editor.js":"mv92v8qg","utilities/GraphCanvas.js":"mv92v8qg","utilities/GraphDocument.js":"mv92v8qg","utilities/HTTP.js":"mv92v8qg","utilities/ListDataSource.js":"mvrz6qeo","utilities/MouseMover.js":"mv92v8qg","utilities/SortableAPI.js":"mv92v8qg","utilities/UUID.js":"mv92v8qg","utilities/VirtualScroll.js":"mv92v8qg","components/base/API.js":"mv92v8qg","components/base/ActionBar.js":"mv92v8qg","components/base/ActionSheet.js":"mvulanoo","components/base/AppShell.js":"mvtah4o8","components/base/AutoForm.js":"mvrz6qeo","components/base/Dialog.js":"mvualzow","components/base/Drawer.js":"mvulanoo","components/base/FilterBar.js":"mv92v8qg","components/base/ItemCollection.js":"mvualzow","components/base/List.js":"mvualzow","components/base/Modal.js":"mvualzow","components/base/Nav.js":"mvualzow","components/base/PageHeader.js":"mv92v8qg","components/base/Pagination.js":"mvtayq5s","components/base/Pane.js":"mv92v8qg","components/base/RequestState.js":"mv92v8qg","components/base/Resizer.js":"mv92v8qg","components/base/SidePanel.js":"mv92v8qg","components/base/SplitPane.js":"mvtb3edc","components/base/Toast.js":"mv92v8qg","components/base/View.js":"mv92v8qg","components/data/Calendar.js":"mvualzow","components/data/CardGrid.js":"mv92v8qg","components/data/Chart.js":"mv92v8qg","components/data/DataGrid.js":"mv92v8qg","components/data/ImageViewer.js":"mvualzow","components/data/PagedList.js":"mvt04j3c","components/editor/CodeEditor.js":"mv92v8qg","components/editor/GraphEditor.js":"mv92v8qg","components/editor/Kanban.js":"mvualzow","components/editor/MarkdownViewer.js":"mv92v8qg","components/editor/Mindmap.js":"mv92v8qg","components/editor/Resizer.js":"mt1jtr6w","components/form/ColorPicker.js":"mv92v8qg","components/form/DatePicker.js":"mvualzow","components/form/FileUpload.js":"mvualzow","components/form/IconPicker.js":"mv92v8qg","components/form/RemoteSelect.js":"mvualzow","components/form/ResourcePicker.js":"mvualzow","components/form/StepForm.js":"mvualzow","components/form/TagsInput.js":"mv92v8qg","components/form/TreeSelect.js":"mvualzow"} };
+  const build = { version: 'mxlb9wfa', files: {"frameworks/Bootstrap.js":"mxlads2a","frameworks/State.js":"mv92v8qg","libraries/ChartJS.js":"mrpzd5nk","libraries/CodeMirror.js":"mxlb9w80","libraries/CodeMirrorCPP.js":"mxlb9wdt","libraries/CodeMirrorCSS.js":"mxlb9wbg","libraries/CodeMirrorGo.js":"mxlb9wbg","libraries/CodeMirrorHTML.js":"mxlb9wek","libraries/CodeMirrorJSON.js":"mxlb9wbg","libraries/CodeMirrorJava.js":"mxlb9wbg","libraries/CodeMirrorJavaScript.js":"mxlb9wbg","libraries/CodeMirrorMarkdown.js":"mxlb9wfa","libraries/CodeMirrorPlain.js":"mxlb9w8d","libraries/CodeMirrorPython.js":"mxlb9wbg","libraries/CodeMirrorRust.js":"mxlb9wdv","libraries/CodeMirrorSQL.js":"mxlb9w9c","libraries/CodeMirrorShell.js":"mxlb9w9c","libraries/CodeMirrorTypeScript.js":"mxlb9wdt","libraries/CodeMirrorXML.js":"mxlb9wbg","libraries/CodeMirrorYAML.js":"mxlb9wbg","libraries/Markdown.js":"mxlb9wdw","libraries/SortableJS.js":"mrpzd5nk","utilities/Disposer.js":"mxkpwvhs","utilities/DrawerFrame.js":"mvulanoo","utilities/Editor.js":"mv92v8qg","utilities/GraphCanvas.js":"mv92v8qg","utilities/GraphDocument.js":"mv92v8qg","utilities/HTTP.js":"mv92v8qg","utilities/ListDataSource.js":"mxl6df2z","utilities/MouseMover.js":"mv92v8qg","utilities/SortableAPI.js":"mv92v8qg","utilities/UUID.js":"mv92v8qg","utilities/VirtualScroll.js":"mv92v8qg","components/base/API.js":"mxkpqaat","components/base/ActionBar.js":"mxksfws3","components/base/ActionSheet.js":"mvulanoo","components/base/AppShell.js":"mxjwczow","components/base/AutoForm.js":"mxl5cd8b","components/base/Dialog.js":"mxl51i9s","components/base/Drawer.js":"mvulanoo","components/base/FilterBar.js":"mv92v8qg","components/base/ItemCollection.js":"mxl5nk8k","components/base/LeftPanel.js":"mxl3p5vo","components/base/List.js":"mvualzow","components/base/Modal.js":"mvualzow","components/base/Nav.js":"mxl86j4z","components/base/PageHeader.js":"mxjqbei8","components/base/Pagination.js":"mxl8brwa","components/base/Pane.js":"mv92v8qg","components/base/RequestState.js":"mxktwdeo","components/base/Resizer.js":"mxk3czze","components/base/SidePanel.js":"mxktcdho","components/base/SplitPane.js":"mxl2rz51","components/base/Toast.js":"mv92v8qg","components/base/Toolbar.js":"mxl6457p","components/base/View.js":"mv92v8qg","components/data/Calendar.js":"mxl7sd5d","components/data/CardGrid.js":"mxl2h7zy","components/data/Chart.js":"mxky365j","components/data/DataGrid.js":"mxl7d99b","components/data/ImageViewer.js":"mxkrcunh","components/data/PagedList.js":"mxkyq9rq","components/editor/CodeEditor.js":"mxkpwvhs","components/editor/GraphEditor.js":"mxl1xr6m","components/editor/Kanban.js":"mxl23u44","components/editor/MarkdownViewer.js":"mxkoksgc","components/editor/Mindmap.js":"mxl1vp4l","components/editor/Resizer.js":"mt1jtr6w","components/form/ColorPicker.js":"mxkqvryn","components/form/DatePicker.js":"mvualzow","components/form/FileUpload.js":"mxkq1vwl","components/form/IconPicker.js":"mxkraklx","components/form/RemoteSelect.js":"mxkqcou4","components/form/ResourcePicker.js":"mvualzow","components/form/StepForm.js":"mxl9vbd6","components/form/TagsInput.js":"mxl5wdqy","components/form/TreeSelect.js":"mvualzow"} };
   const script = document.currentScript;
   if (!script || document.readyState !== 'loading') {
     throw new Error('ui.js must be loaded by a normal <script> while the document is parsing');
@@ -27,7 +27,6 @@
     VirtualScroll: { path: 'utilities/VirtualScroll.js' },
     API: { path: 'components/base/API.js', needs: ['Toast'] },
     ActionBar: { path: 'components/base/ActionBar.js' },
-    AppShell: { path: 'components/base/AppShell.js', needs: ['Disposer','SplitPane'] },
     AutoForm: { path: 'components/base/AutoForm.js', needs: ['Toast','UUID','Disposer'] },
     Drawer: { path: 'components/base/Drawer.js', needs: ['UUID','Disposer','DrawerFrame'] },
     ActionSheet: { path: 'components/base/ActionSheet.js', needs: ['Drawer'] },
@@ -38,20 +37,21 @@
     Modal: { path: 'components/base/Modal.js', needs: ['Disposer'] },
     Nav: { path: 'components/base/Nav.js', needs: ['Dialog','Disposer'] },
     PageHeader: { path: 'components/base/PageHeader.js' },
-    Pagination: { path: 'components/base/Pagination.js', needs: ['Disposer'] },
-    Pane: { path: 'components/base/Pane.js' },
+    Pagination: { path: 'components/base/Pagination.js', needs: ['Disposer','Toolbar'] },
     RequestState: { path: 'components/base/RequestState.js' },
     MouseMover: { path: 'utilities/MouseMover.js' },
     Resizer: { path: 'components/base/Resizer.js', needs: ['MouseMover'] },
     SidePanel: { path: 'components/base/SidePanel.js', needs: ['UUID','Disposer'] },
+    LeftPanel: { path: 'components/base/LeftPanel.js', needs: ['SplitPane','Nav'] },
     SplitPane: { path: 'components/base/SplitPane.js', needs: ['Resizer','Disposer','UUID'] },
+    Toolbar: { path: 'components/base/Toolbar.js', needs: ['Disposer'] },
     Toast: { path: 'components/base/Toast.js', needs: ['Disposer'] },
     View: { path: 'components/base/View.js' },
-    PagedList: { path: 'components/data/PagedList.js', needs: ['ListDataSource','Pagination','RequestState','Disposer'] },
+    PagedList: { path: 'components/data/PagedList.js', needs: ['ListDataSource','Pagination','RequestState','Disposer','Toolbar'] },
     CardGrid: { path: 'components/data/CardGrid.js', needs: ['AutoForm','Modal','Dialog','RemoteSelect'] },
     Chart: { path: 'components/data/Chart.js', needs: ['ChartJS','Disposer'] },
     DBTypeInput: { path: 'components/data/DataGrid.js', needs: ['DataGrid'] },
-    DataGrid: { path: 'components/data/DataGrid.js', needs: ['VirtualScroll','AutoForm','Dialog','Resizer','DatePicker','ColorPicker','IconPicker','TagsInput'] },
+    DataGrid: { path: 'components/data/DataGrid.js', needs: ['VirtualScroll','AutoForm','Dialog','Resizer','DatePicker','ColorPicker','IconPicker','TagsInput','Toolbar'] },
     CodeEditor: { path: 'components/editor/CodeEditor.js', needs: ['CodeMirror','Editor','Disposer','AutoForm'] },
     GraphEditor: { path: 'components/editor/GraphEditor.js', needs: ['MouseMover','Editor','GraphDocument','GraphCanvas','Disposer','AutoForm','Modal','Dialog'] },
     Kanban: { path: 'components/editor/Kanban.js', needs: ['Editor','SortableAPI','Disposer','AutoForm','Modal','Dialog'] },
@@ -66,7 +66,7 @@
     FileUpload: { path: 'components/form/FileUpload.js', needs: ["Disposer"] },
     StepForm: { path: 'components/form/StepForm.js', needs: ["Disposer"] },
     ImageViewer: { path: 'components/data/ImageViewer.js', needs: ["Modal", "Disposer"] },
-    Calendar: { path: 'components/data/Calendar.js', needs: [] },
+    Calendar: { path: 'components/data/Calendar.js', needs: ['Disposer'] },
     TagsInput: { path: 'components/form/TagsInput.js', needs: ['AutoForm'] }
   };
 
@@ -74,7 +74,6 @@
   "base": [
     "API",
     "ActionBar",
-    "AppShell",
     "AutoForm",
     "Dialog",
     "FilterBar",
@@ -84,11 +83,12 @@
     "Nav",
     "PageHeader",
     "Pagination",
-    "Pane",
     "RequestState",
     "Resizer",
     "SidePanel",
     "SplitPane",
+    "LeftPanel",
+    "Toolbar",
     "Toast",
     "View"
   ],

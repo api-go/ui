@@ -192,7 +192,7 @@ globalThis.Component.register('DBTypeInput', container => {
 }, globalThis.Util.makeDom(/*html*/`
 	<div class="input-group">
 		<select class="form-select" $bind="this.state.family"><option $each="this.state.options || []" as="opt" $value="opt.value" $text="opt.label"></option></select>
-		<input $if="this.state.family === 'v' || this.state.family === 'c'" class="form-control text-end" style="max-width:110px" type="number" min="1" step="1" placeholder="{#Length#}" $bind="this.state.length">
+		<input $if="this.state.family === 'v' || this.state.family === 'c'" class="form-control text-end" style="max-width:5rem" type="number" min="1" step="1" aria-label="{#Length#}" placeholder="{#Length#}" $bind="this.state.length">
 	</div>
 `));
 globalThis.AutoForm?.register('DBTypeInput', 'dbtype');
@@ -281,6 +281,12 @@ const createScrollManager = (container, state, onRenderedListChange) => {
 
 const createSelectionManager = (container, state) => {
 	let activeBounds = null; let startCell = null; let multiSelections = [];
+	let keyboardAnchor = null;
+	const resetKeyboardRange = () => { keyboardAnchor = null; };
+	const rangeBetween = (start, end) => ({
+		minRow: Math.min(start.row, end.row), maxRow: Math.max(start.row, end.row),
+		minCol: Math.min(start.col, end.col), maxCol: Math.max(start.col, end.col)
+	});
 	const isCellSelected = (r, c) => {
 		if (activeBounds && r >= activeBounds.minRow && r <= activeBounds.maxRow && c >= activeBounds.minCol && c <= activeBounds.maxCol) return true;
 		return multiSelections.some(s => r >= s.minRow && r <= s.maxRow && c >= s.minCol && c <= s.maxCol);
@@ -309,11 +315,12 @@ const createSelectionManager = (container, state) => {
 		multiSelections.forEach(s => count += (s.maxRow - s.minRow + 1));
 		state.selectedRowCount = count;
 	};
-	const clearAllActive = (keepSelection = false) => { if (!keepSelection) { activeBounds = null; startCell = null; multiSelections = []; applySelectionUI(); updateStatus(); } };
+	const clearAllActive = (keepSelection = false) => { if (!keepSelection) { resetKeyboardRange(); activeBounds = null; startCell = null; multiSelections = []; applySelectionUI(); updateStatus(); } };
 	const startSelect = (row, col, e) => {
+		resetKeyboardRange();
 		const alreadySelected = isCellSelected(row, col);
 		const isRange = (activeBounds && (activeBounds.minRow !== activeBounds.maxRow || activeBounds.minCol !== activeBounds.maxCol)) || multiSelections.length > 0;
-		if (e.shiftKey && startCell) { activeBounds = { minRow: Math.min(startCell.row, row), maxRow: Math.max(startCell.row, row), minCol: Math.min(startCell.col, col), maxCol: Math.max(startCell.col, col) }; }
+		if (e.shiftKey && startCell) { activeBounds = rangeBetween(startCell, { row, col }); }
 		else {
 			if (alreadySelected && !e.ctrlKey && !e.metaKey) { if (!isRange) container._potentialCancel = { row, col }; }
 			else { if (!e.ctrlKey && !e.metaKey) clearAllActive(); else if (activeBounds && !alreadySelected) multiSelections.push(activeBounds); startCell = { row, col }; activeBounds = { minRow: row, maxRow: row, minCol: col, maxCol: col }; }
@@ -321,7 +328,16 @@ const createSelectionManager = (container, state) => {
 		}
 		applySelectionUI(); updateStatus(); container.focus();
 	};
-	const updateSelect = (row, col) => { if (state.isSelecting && startCell) { activeBounds = { minRow: Math.min(startCell.row, row), maxRow: Math.max(startCell.row, row), minCol: Math.min(startCell.col, col), maxCol: Math.max(startCell.col, col) }; container._potentialCancel = null; applySelectionUI(); updateStatus(); } };
+	const updateSelect = (row, col) => { if (state.isSelecting && startCell) { activeBounds = rangeBetween(startCell, { row, col }); container._potentialCancel = null; applySelectionUI(); updateStatus(); } };
+	const extendKeyboardRange = (from, to) => {
+		if (globalThis.__DT_FEATURES__ && !globalThis.__DT_FEATURES__.selection) return;
+		keyboardAnchor ??= from;
+		startCell = keyboardAnchor;
+		multiSelections = [];
+		activeBounds = rangeBetween(keyboardAnchor, to);
+		applySelectionUI();
+		updateStatus();
+	};
 	const endSelect = () => { if (container._potentialCancel) { const { row, col } = container._potentialCancel; if (isCellSelected(row, col)) clearAllActive(); container._potentialCancel = null; } state.isSelecting = false; };
 	const getSelectionBounds = () => {
 		if (!activeBounds) return null;
@@ -337,6 +353,7 @@ const createSelectionManager = (container, state) => {
 	};
 	const selectAllRows = () => {
 		if (!state.list.length || !state._displayFields.length) return clearAllActive();
+		resetKeyboardRange();
 		startCell = { row: 0, col: 0 };
 		multiSelections = [];
 		activeBounds = { minRow: 0, maxRow: state.list.length - 1, minCol: 0, maxCol: state._displayFields.length - 1 };
@@ -384,11 +401,12 @@ const createSelectionManager = (container, state) => {
 			if (anyRowChanged) state.list = [...state.list];
 		} catch (err) { console.error('Paste Error:', err); }
 	};
-	return { applySelectionUI, clearAllActive, selectAllRows, startSelect, updateSelect, endSelect, getSelectionBounds, getSelectedRows, copy, paste };
+	return { applySelectionUI, clearAllActive, selectAllRows, startSelect, updateSelect, endSelect, extendKeyboardRange, resetKeyboardRange, getSelectionBounds, getSelectedRows, copy, paste };
 };
 
 // Component Registration
 globalThis.Component.register('DataGrid', container => {
+	if (container.getAttribute('toolbar') === 'bottom') ToolbarOverflow.attach(container);
 	if (!container.state) container.state = globalThis.NewState({})
 	const state = container.state
 	container.editable = container.hasAttribute('editable')
@@ -411,7 +429,7 @@ globalThis.Component.register('DataGrid', container => {
 		isDirty: false, changedCells: [], isBulkEdit: null, advancedMode: false, fieldAdvanced: false, rowFormIndex: -1, table: state.table || '', apiLoading: false, total: 0,
 		cellDetailTitle: '', cellDetailValue: '',
 		revealTarget: null, revealReason: '', _revealedValues: {},
-		editable: container.editable, readonly: container.readonly, showAdvanced: !container.hasAttribute('no-advanced'), rowFormMin: 0, rowFormMax: -1
+		editable: container.editable, readonly: container.readonly, showAdvanced: !container.hasAttribute('no-advanced'), rowFormPosition: 0, rowFormTotal: 0
 	})
 
 	const getDisplayFields = () => {
@@ -720,9 +738,7 @@ globalThis.Component.register('DataGrid', container => {
 		if (main && header) header.scrollLeft = main.scrollLeft;
 		container.hideColumnMenu();
 		container.hideEditor(true);
-		const prev = container.querySelector('.dt-spacer-prev'), post = container.querySelector('.dt-spacer-post');
-		if (prev) { prev.style.height = (state.prevHeight || 0) + 'px'; prev.style.display = state.prevHeight > 0 ? 'block' : 'none'; }
-		if (post) { post.style.height = (state.postHeight || 0) + 'px'; post.style.display = state.postHeight > 0 ? 'block' : 'none'; }
+
 	};
 	container.ensureFooterHost = footer => {
 		if (footer?.parentElement !== container) container.appendChild(footer);
@@ -790,10 +806,11 @@ globalThis.Component.register('DataGrid', container => {
 		container._sortFilterTimer = setTimeout(() => container.applySortFilter(), 150);
 	};
 
+	let columnMenuTrigger = null;
 	container.showColumnMenu = (field, event) => {
 		const btn = event.currentTarget, menu = container.querySelector('.dt-column-menu');
 		if (menu.style.display === 'block' && state.activeFieldId === field.id) {
-			container.hideColumnMenu();
+			container.hideColumnMenu(true);
 			return;
 		}
 		container.hideColumnMenu();
@@ -803,15 +820,20 @@ globalThis.Component.register('DataGrid', container => {
 		state.activeField = field; state.activeFieldId = field.id;
 		menu.style.display = 'block';
 		const cellNode = btn.closest('.dt-cell'), rect = cellNode.getBoundingClientRect(), rootRect = container.getBoundingClientRect();
-		const menuWidth = menu.offsetWidth || 260;
-		let leftPos = rect.right - rootRect.left - menuWidth;
-		if (leftPos < 0) leftPos = Math.max(0, rect.left - rootRect.left);
+		columnMenuTrigger = cellNode.querySelector('.header-menu-btn');
+		columnMenuTrigger?.setAttribute('aria-expanded', 'true');
+		const menuWidth = menu.offsetWidth;
+		const leftPos = Math.max(0, Math.min(rect.right - rootRect.left - menuWidth, rootRect.width - menuWidth));
 		menu.style.left = leftPos + 'px'; menu.style.top = (rect.bottom - rootRect.top + 5) + 'px';
 
 		const onGlobalClick = (ev) => { if (menu.contains(ev.target) || btn.contains(ev.target)) return; container.hideColumnMenu(); };
 		container._columnMenuOutsideHandler = onGlobalClick;
 		document.addEventListener('mousedown', onGlobalClick);
-		setTimeout(() => menu.querySelector('input')?.focus(), 50);
+		requestAnimationFrame(() => {
+			if (menu.style.display === 'block' && state.activeFieldId === field.id) {
+				(menu.querySelector('input[type=text]') || menu.querySelector('button'))?.focus();
+			}
+		});
 	};
 
 	container.toggleSelectedValue = (val) => {
@@ -822,9 +844,12 @@ globalThis.Component.register('DataGrid', container => {
 	};
 
 	container.filterOnlyThis = (val) => { state.filterConfig[state.activeFieldId] = { mode: 'contains', value: '', selectedValues: [String(val)] }; container.deferSortFilter(); };
-	container.hideColumnMenu = () => {
+	container.hideColumnMenu = (restoreFocus = false) => {
 		const menu = container.querySelector('.dt-column-menu');
 		if (menu) menu.style.display = 'none';
+		columnMenuTrigger?.setAttribute('aria-expanded', 'false');
+		if (restoreFocus) columnMenuTrigger?.focus({ preventScroll: true });
+		columnMenuTrigger = null;
 		if (container._columnMenuOutsideHandler) {
 			document.removeEventListener('mousedown', container._columnMenuOutsideHandler);
 			container._columnMenuOutsideHandler = null;
@@ -1036,7 +1061,6 @@ globalThis.Component.register('DataGrid', container => {
 		const directRow = e.target.classList?.contains('dt-body-row') ? e.target : null;
 		if (directRow) {
 			const rIdx = directRow._ref?.rIdx ?? Array.from(container.querySelectorAll('.dt-body-row')).indexOf(directRow);
-			state.rowFormMin = 0; state.rowFormMax = state.list.length - 1;
 			container.openRowForm(rIdx + state._listStartIndex);
 			return;
 		}
@@ -1045,7 +1069,7 @@ globalThis.Component.register('DataGrid', container => {
 			const item = row._ref?.item, fIdx = cell.dataset.fidx ? parseInt(cell.dataset.fidx) : Array.from(row.querySelectorAll('.dt-cell')).indexOf(cell);
 			const rIdx = row._ref?.rIdx ?? Array.from(container.querySelectorAll('.dt-body-row')).indexOf(row);
 			const absoluteRow = rIdx + state._listStartIndex;
-			if (e.ctrlKey || e.metaKey) { state.rowFormMin = 0; state.rowFormMax = state.list.length - 1; container.openRowForm(absoluteRow); return; }
+			if (e.ctrlKey || e.metaKey) { container.openRowForm(absoluteRow); return; }
 			const field = state._displayFields[fIdx];
 			if (normalizeProtection(field?.protection, !!field?.isSecret)) return;
 			if (field?.type === 'b' || getEditorType(field) === 'switch') return;
@@ -1070,7 +1094,7 @@ globalThis.Component.register('DataGrid', container => {
 		if (settings.pattern || settings.attrs?.pattern) setting.pattern = settings.pattern || settings.attrs.pattern;
 		const type = getEditorType(field);
 		if (type === 'code') { setting.lang = 'json'; setting.style = 'height:320px;min-height:240px;'; }
-		return { name: getDataKey(field), label: field.memo || field.label || field.name, type, options: settings.options || field.options, setting };
+		return { name: getDataKey(field), label: field.memo || field.label || settings.label || field.name, type, options: settings.options || field.options, setting };
 	});
 	const rowFormData = row => {
 		const data = globalThis.Util.clone(row);
@@ -1080,40 +1104,55 @@ globalThis.Component.register('DataGrid', container => {
 		}
 		return globalThis.NewState(data);
 	};
+	let selectedRowFormIds = null;
 	container.showRowFormAt = index => {
-		if (index < 0 || index >= state.list.length) return;
+		const row = state.list[index];
+		if (!row) return false;
+		const position = selectedRowFormIds ? selectedRowFormIds.indexOf(row.id) : index;
+		if (position < 0) return false;
 		state.rowFormIndex = index;
-		const modal = container.querySelector(`#${CSS.escape(container.id + '_row_modal')}`);
-		const form = modal?.querySelector('AutoForm');
-		if (form) { form.state.schema = container.rowFormSchema(); form.state.data = rowFormData(state.list[index]); }
+		state.rowFormPosition = position;
+		state.rowFormTotal = selectedRowFormIds?.length ?? state.list.length;
+		const form = container.querySelector('.datagrid-row-modal AutoForm');
+		if (form) { form.state.schema = container.rowFormSchema(); form.state.data = rowFormData(row); }
+		return true;
 	};
-	container.openRowForm = index => {
+	container.moveRowForm = delta => {
+		const next = state.rowFormPosition + delta;
+		if (next < 0 || next >= state.rowFormTotal) return;
+		const focused = document.activeElement;
+		container.showRowFormAt(selectedRowFormIds ? state.list.findIndex(row => row.id === selectedRowFormIds[next]) : next);
+		if (focused?.matches('button:disabled')) focused.closest('.datagrid-row-modal')?.focus();
+	};
+	container.openRowForm = (index, selectedIds = null) => {
 		if (state.readonly) return;
-		container.showRowFormAt(index);
-		const modal = container.querySelector(`#${CSS.escape(container.id + '_row_modal')}`);
+		selectedRowFormIds = selectedIds;
+		if (!container.showRowFormAt(index)) return;
+		const modal = container.querySelector('.datagrid-row-modal');
 		modal?.show();
-		if (!container._rowFormKeyHandler) {
+		if (modal && !container._rowFormKeyHandler) {
 			container._rowFormKeyHandler = event => {
-				if (!modal?.classList.contains('show') || !(event.ctrlKey || event.metaKey)) return;
+				if (!(event.ctrlKey || event.metaKey)) return;
 				if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-					event.preventDefault(); const delta = event.key === 'ArrowLeft' ? -1 : 1; const min = state.rowFormMin ?? 0; const max = state.rowFormMax >= min ? state.rowFormMax : state.list.length - 1; container.showRowFormAt(Math.max(min, Math.min(max, state.rowFormIndex + delta)));
+					event.preventDefault();
+					container.moveRowForm(event.key === 'ArrowLeft' ? -1 : 1);
 				}
 			};
-			document.addEventListener('keydown', container._rowFormKeyHandler);
+			modal.addEventListener('keydown', container._rowFormKeyHandler);
 		}
 	};
 	container.editSelectedRows = () => {
 		if (state.readonly) return;
 		const rows = selection.getSelectedRows();
 		if (!rows.length) return;
-		const indexes = rows.map(row => state.list.indexOf(row)).filter(index => index >= 0).sort((a, b) => a - b);
-		state.rowFormMin = 0; state.rowFormMax = state.list.length - 1;
-		container.openRowForm(indexes[0]);
+		container.openRowForm(state.list.indexOf(rows[0]), rows.map(row => row.id));
 	};
 	container.rowFormChanged = () => {
 		const modal = container.querySelector(`#${CSS.escape(container.id + '_row_modal')}`);
 		const form = modal?.querySelector('AutoForm');
-		const row = state.list[state.rowFormIndex];
+		const row = selectedRowFormIds
+			? state.list.find(item => item.id === selectedRowFormIds[state.rowFormPosition])
+			: state.list[state.rowFormIndex];
 		if (!form?.data || !row) return;
 		for (const field of state.fields) {
 			const key = getDataKey(field);
@@ -1354,7 +1393,78 @@ globalThis.Component.register('DataGrid', container => {
 		if (!container.contains(e.target) && !overlay?.contains(e.target) && !menu?.contains(e.target)) selection.clearAllActive();
 	});
 
+	const focusGridCell = cell => {
+		cell.focus();
+		if (cell.matches('.pinned-left, .pinned-right')) return;
+		const viewport = cell.closest('.dt-main');
+		const bounds = viewport.getBoundingClientRect();
+		let left = bounds.left;
+		let right = bounds.left + viewport.clientWidth;
+		for (const pinned of cell.parentElement.querySelectorAll('.pinned-left, .pinned-right')) {
+			const rect = pinned.getBoundingClientRect();
+			if (pinned.classList.contains('pinned-left')) left = Math.max(left, rect.right);
+			else right = Math.min(right, rect.left);
+		}
+		if (left >= right) return;
+		const rect = cell.getBoundingClientRect();
+		// When a column is wider than the exposed area, keep its leading text visible.
+		if (rect.left < left || rect.width > right - left) viewport.scrollLeft += rect.left - left;
+		else if (rect.right > right) viewport.scrollLeft += rect.right - right;
+	};
+
 	container.addEventListener('keydown', e => {
+		if (e.isComposing || e.defaultPrevented) return;
+		const columnMenu = e.target.closest('.dt-column-menu');
+		if (columnMenu && e.key === 'Escape' && !columnMenu.querySelector('.dropdown-menu.show')) {
+			e.preventDefault();
+			e.stopPropagation();
+			container.hideColumnMenu(true);
+			return;
+		}
+		if (columnMenu && e.key === 'Enter' && e.target.matches('input[type=text]')) {
+			e.preventDefault();
+			clearTimeout(container._sortFilterTimer);
+			container.hideColumnMenu(true);
+			container.applySortFilter();
+			return;
+		}
+		if (e.target.closest('.dt-editor-overlay')) {
+			const save = e.key === 'Enter' && e.target.matches('input:not([type=checkbox],[type=radio])');
+			if (e.key === 'Escape' || save) {
+				e.preventDefault();
+				e.stopPropagation();
+				const cell = currentEditingNode;
+				if (container.hideEditor(save) && cell?.isConnected) cell.focus({ preventScroll: true });
+			}
+			return;
+		}
+		if (!e.target.matches('.dt-root, .dt-body-row > .dt-cell')) return;
+		const directions = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+		const move = e.altKey || e.ctrlKey || e.metaKey ? null : directions[e.key];
+		if (move || e.key === 'F2' || e.key === 'Enter') {
+			e.preventDefault();
+			const cell = e.target.closest('.dt-cell');
+			if (!move && cell) {
+				container.onMainDblClick(e);
+				return;
+			}
+			const rows = [...container.querySelectorAll('.dt-body-row')];
+			const headerBottom = container.querySelector('.dt-header').getBoundingClientRect().bottom;
+			const row = cell?.parentElement ?? rows.find(item => item.getBoundingClientRect().bottom > headerBottom + 1);
+			const rowIndex = rows.indexOf(row);
+			const nextIndex = rowIndex + (cell ? move[0] : 0);
+			const nextRow = rows[nextIndex];
+			const nextCell = nextRow?.children[cell ? Number(cell.dataset.fidx) + move[1] : 0];
+			if (e.shiftKey && cell && nextCell) {
+				const offset = state._listStartIndex;
+				selection.extendKeyboardRange(
+					{ row: rowIndex + offset, col: Number(cell.dataset.fidx) },
+					{ row: nextIndex + offset, col: Number(nextCell.dataset.fidx) }
+				);
+			} else if (!e.shiftKey || !cell) selection.resetKeyboardRange();
+			if (nextCell) focusGridCell(nextCell);
+			return;
+		}
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
 			e.preventDefault();
 			selection.copy();
@@ -1368,7 +1478,7 @@ globalThis.Component.register('DataGrid', container => {
 	state._MODE_ICONS = MODE_ICONS;
 	state._MODE_LABELS = MODE_LABELS;
 }, globalThis.Util.makeDom(/*html*/`
-<div class="dt-root d-flex flex-column h-100 w-100 bg-body text-body overflow-hidden" style="position:relative; user-select:none; outline: none; min-height: 0" tabindex="0">
+<div class="dt-root d-flex flex-column h-100 w-100 bg-body text-body overflow-hidden" style="position:relative; user-select:none; min-height: 0" tabindex="0" role="region" aria-label="{#Data table#}">
 		<div class="dt-main flex-grow-1 overflow-auto" $onscroll="this.onScroll()" 
                 $onmousedown="this.onMainMouseDown(event)" $onmouseover="this.onMainMouseOver(event)" $ondblclick="this.onMainDblClick(event)"
                 style="overflow-anchor:none; min-height: 0">
@@ -1381,25 +1491,25 @@ globalThis.Component.register('DataGrid', container => {
                                                         <i $if="this.state?.sortConfig?.fieldId === item.id && this.state.sortConfig.direction" $class="bi bi-sort-\${this.state.sortConfig.direction === 'asc' ? 'down' : 'up-alt'} me-1 text-primary"></i>
 										<span $class="text-truncate flex-grow-1 \${item.rowOrder ? 'd-flex align-items-center justify-content-center' : ''}"><i $if="item.rowOrder" class="bi bi-list" title="{#Row order#}"></i><span $if="!item.rowOrder" $text="item.settings?.label || item.name"></span></span>
                                                 </div>
-				<button $if="!item.rowOrder" class="btn btn-link text-muted p-0 border-0 me-1 header-menu-btn" $onclick="this.showColumnMenu(item, event)"><i class="bi bi-chevron-down"></i></button>
+				<button $if="!item.rowOrder" class="btn btn-link text-body-secondary p-0 border-0 me-1 header-menu-btn" type="button" aria-expanded="false" $aria-label="'{#Column options#}: '+(item.settings?.label || item.name)" $onclick="this.showColumnMenu(item, event)"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
 								<Resizer $.target="thisNode.parentElement" style="position:absolute; right:0; top:0; bottom:0; width:4px; z-index:10" min="50" max="1000" $onmousedown="event.stopPropagation()" $ondragstart="event.preventDefault();event.stopPropagation()" $onresizing="this.onColumnResizing(item, event)" $onresize="this.onColumnResize(item, event)"></Resizer>
                                         </div>
                                 </template>
                                 </div>
                 </div>
                 <div class="dt-body" style="position:relative">
-                        <div class="dt-spacer-prev flex-shrink-0" style="display:none"></div>
+                        <div class="dt-spacer-prev flex-shrink-0" $.hidden="!this.state.prevHeight" $style="'height:'+this.state.prevHeight+'px'"></div>
                         <template $each="this.state?._renderedList || []" key="id" index="rIdx">
 				<div class="dt-row dt-body-row bg-body" $.="this._initRow(thisNode)" $ondragover="this.onRowDragOver(item,event)" $ondragleave="if(!thisNode.contains(event.relatedTarget))thisNode.classList.remove('dt-drop-row')" $ondrop="this.onRowDrop(item,event)">
-				<template $each="this.state?._displayFields || []" as="f" index="fIdx" key="id"><div $data-fidx="fIdx" $class="dt-cell border-end px-2 d-flex align-items-center \${f.system ? 'text-secondary' : ''} \${(f.settings?.pinned || f.pinned) ? 'pinned-' + (f.settings?.pinned || f.pinned) : ''}" $style="((f.settings?.pinned || f.pinned) ? 'position: sticky; z-index: 1; background-color: var(--bs-body-bg); ' : '') + ((f.settings?.pinned || f.pinned) === 'left' ? 'left: var(--l-' + f.id + '); border-right: 1px solid var(--bs-border-color); box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1);' : ((f.settings?.pinned || f.pinned) === 'right' ? 'right: var(--r-' + f.id + '); border-left: 1px solid var(--bs-border-color); box-shadow: -2px 0 5px -2px rgba(0,0,0,0.1);' : ''))"><span $if="f.rowOrder" draggable="true" $onmousedown="event.stopPropagation()" $ondragstart="this.onRowDragStart(item,event)" $ondrop="this.onRowDrop(item,event)" $class="d-flex align-items-center justify-content-center w-100 h-100 \${this.canReorderRows() ? 'text-muted cursor-grab' : 'text-body-tertiary'}"><i class="bi bi-list"></i></span><input $if="!f.rowOrder && !f.settings?.cellSlot && this.getEditorType(f)==='switch'" class="form-check-input mt-0" type="checkbox" $checked="!!item[this.getDataKey(f)]" $disabled="this.state?.readonly" $onchange="this.toggleSwitchCell(item,f,event)"><span $if="!f.rowOrder && !f.settings?.cellSlot && this.getEditorType(f)!=='switch'" $text="this.protectedCellValue(item, f)" class="text-truncate flex-grow-1"></span><button $if="!f.rowOrder && !f.settings?.cellSlot && Object.hasOwn(this.state._revealedValues, this.protectedCellKey(item,f))" type="button" class="btn btn-link p-0 border-0 ms-1 lh-1" title="{#Copy protected value#}" $onclick="this.copyProtectedValue(item,f,event)"><i class="bi bi-copy"></i></button><button $if="!f.rowOrder && !f.settings?.cellSlot && this.canRevealProtectedValue(item,f)" type="button" class="btn btn-link p-0 border-0 ms-1 lh-1" title="{#Reveal protected value#}" $onclick="this.toggleProtectedValue(item,f,event)"><i $class="Object.hasOwn(this.state._revealedValues, this.protectedCellKey(item,f)) ? 'bi bi-eye-slash' : 'bi bi-eye'"></i></button><div $if="!f.rowOrder && f.settings?.cellSlot" class="w-100 min-w-0"><div slot-id="cell"></div></div></div></template>
+				<template $each="this.state?._displayFields || []" as="f" index="fIdx" key="id"><div tabindex="-1" $data-fidx="fIdx" $class="dt-cell border-end px-2 d-flex align-items-center \${f.system ? 'text-secondary' : ''} \${(f.settings?.pinned || f.pinned) ? 'pinned-' + (f.settings?.pinned || f.pinned) : ''}" $style="((f.settings?.pinned || f.pinned) ? 'position: sticky; z-index: 1; background-color: var(--bs-body-bg); ' : '') + ((f.settings?.pinned || f.pinned) === 'left' ? 'left: var(--l-' + f.id + '); border-right: 1px solid var(--bs-border-color); box-shadow: 2px 0 5px -2px rgba(0,0,0,0.1);' : ((f.settings?.pinned || f.pinned) === 'right' ? 'right: var(--r-' + f.id + '); border-left: 1px solid var(--bs-border-color); box-shadow: -2px 0 5px -2px rgba(0,0,0,0.1);' : ''))"><span $if="f.rowOrder" draggable="true" $onmousedown="event.stopPropagation()" $ondragstart="this.onRowDragStart(item,event)" $ondrop="this.onRowDrop(item,event)" $class="d-flex align-items-center justify-content-center w-100 h-100 \${this.canReorderRows() ? 'text-muted cursor-grab' : 'text-body-tertiary'}"><i class="bi bi-list"></i></span><input $if="!f.rowOrder && !f.settings?.cellSlot && this.getEditorType(f)==='switch'" class="form-check-input mt-0" type="checkbox" $checked="!!item[this.getDataKey(f)]" $disabled="this.state?.readonly" $onchange="this.toggleSwitchCell(item,f,event)"><span $if="!f.rowOrder && !f.settings?.cellSlot && this.getEditorType(f)!=='switch'" $text="this.protectedCellValue(item, f)" class="text-truncate flex-grow-1"></span><button $if="!f.rowOrder && !f.settings?.cellSlot && Object.hasOwn(this.state._revealedValues, this.protectedCellKey(item,f))" type="button" class="btn btn-link p-0 border-0 ms-1 lh-1" title="{#Copy protected value#}" $onclick="this.copyProtectedValue(item,f,event)"><i class="bi bi-copy"></i></button><button $if="!f.rowOrder && !f.settings?.cellSlot && this.canRevealProtectedValue(item,f)" type="button" class="btn btn-link p-0 border-0 ms-1 lh-1" title="{#Reveal protected value#}" $onclick="this.toggleProtectedValue(item,f,event)"><i $class="Object.hasOwn(this.state._revealedValues, this.protectedCellKey(item,f)) ? 'bi bi-eye-slash' : 'bi bi-eye'"></i></button><div $if="!f.rowOrder && f.settings?.cellSlot" class="w-100 min-w-0"><div slot-id="cell"></div></div></div></template>
                                 </div>
                         </template>
-                        <div class="dt-spacer-post flex-shrink-0" style="display:none"></div>
+                        <div class="dt-spacer-post flex-shrink-0" $.hidden="!this.state.postHeight" $style="'height:'+this.state.postHeight+'px'"></div>
                 </div>
                 <div class="dt-editor-overlay dt-editor-container" style="display: none; position: absolute; z-index: 1000; background: var(--bs-body-bg); box-shadow: 0 4px 16px rgba(0,0,0,0.25); border: 1px solid var(--bs-primary); padding: 0;"><AutoForm nobutton inline class="h-100 w-100" $onsubmit="event.preventDefault(); thisNode.closest('DataGrid').hideEditor(true)"></AutoForm></div>
         </div>
 
-        <div class="dt-column-menu bg-body shadow-lg rounded p-2" style="display:none; position:absolute; z-index:2000; min-width:240px; max-width:300px; border: 1px solid var(--bs-border-color)">
+        <div class="dt-column-menu bg-body shadow-lg rounded p-2" style="display:none; position:absolute; z-index:2000; min-width:min(240px,100%); max-width:min(300px,100%); border: 1px solid var(--bs-border-color)">
                 <template $if="this.state?.activeFieldId">
                         <div class="d-flex gap-1 mb-2">
                                 <button $class="btn flex-grow-1 d-flex align-items-center justify-content-center \${this.state?.sortConfig?.direction === 'asc' && this.state?.sortConfig?.fieldId === this.state?.activeFieldId ? 'btn-primary' : 'btn-outline-secondary border'}" $onclick="this.setSort('asc')"><i class="bi bi-sort-alpha-down me-1"></i> {#ASC#}</button>
@@ -1409,7 +1519,7 @@ globalThis.Component.register('DataGrid', container => {
                         <template $if="this.state?.activeModes?.length">
                         <div class="py-2 border-bottom" style="min-height: 48px">
                                 <div class="input-group  mb-1">
-					<input type="text" class="form-control" $placeholder="(this.state?._MODE_LABELS?.[this.state?.filterConfig?.[this.state?.activeFieldId]?.mode] || '{#Search#}') + '...'" $bind="this.state.filterConfig[this.state.activeFieldId].value" $oninput="this.deferSortFilter()" $onkeydown="if(event.key==='Enter'){clearTimeout(this._sortFilterTimer);this.applySortFilter();this.hideColumnMenu();}">
+					<input type="text" class="form-control" aria-label="{#Filter column#}" $placeholder="(this.state?._MODE_LABELS?.[this.state?.filterConfig?.[this.state?.activeFieldId]?.mode] || '{#Search#}') + '...'" $bind="this.state.filterConfig[this.state.activeFieldId].value" $oninput="this.deferSortFilter()">
 								<button class="btn btn-outline-secondary border dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{#Search Mode#}">
                                                 <i $class="bi \${this.state?._MODE_ICONS?.[this.state?.filterConfig?.[this.state?.activeFieldId]?.mode] || 'bi-filter'}"></i>
                                         </button>
@@ -1421,7 +1531,7 @@ globalThis.Component.register('DataGrid', container => {
                                                 </template>
                                         </ul>
                                 </div>
-								<input $if="this.state?.filterConfig?.[this.state?.activeFieldId]?.mode === 'between'" type="text" class="form-control " placeholder="{#And...#}" $bind="this.state.filterConfig[this.state.activeFieldId].value2" $oninput="this.deferSortFilter()" $onkeydown="if(event.key==='Enter'){clearTimeout(this._sortFilterTimer);this.applySortFilter();this.hideColumnMenu();}">
+								<input $if="this.state?.filterConfig?.[this.state?.activeFieldId]?.mode === 'between'" type="text" class="form-control " placeholder="{#And...#}" $bind="this.state.filterConfig[this.state.activeFieldId].value2" $oninput="this.deferSortFilter()">
                         </div>
                         </template>
 
@@ -1436,11 +1546,11 @@ globalThis.Component.register('DataGrid', container => {
                         </div>
 
                         <div $if="this.state?.filterConfig?.[this.state?.activeFieldId]?.value || this.state?.filterConfig?.[this.state?.activeFieldId]?.selectedValues?.length" class="mt-2 pt-1 border-top text-center">
-				<span class="cursor-pointer text-primary small fw-bold" $onclick="this.clearColumnSettings()"><i class="bi bi-x-circle me-1"></i> {#Clear Filter#}</span>
+				<button class="btn btn-sm btn-link text-primary-emphasis fw-semibold" type="button" $onclick="this.clearColumnSettings();thisNode.closest('.dt-column-menu').querySelector('input[type=text]')?.focus()"><i class="bi bi-x-circle me-1" aria-hidden="true"></i> {#Clear Filter#}</button>
                         </div>
 
                         <div $if="this.state?.editable && !this.state?.readonly && !this.state?.activeField?.system" class="mt-3 pt-2 border-top d-flex gap-1 justify-content-between">
-				<button class="btn btn-outline-secondary border-0 flex-grow-1" title="{#Edit Field#}" $onclick="this.editField()"><i class="bi bi-pencil"></i></button>
+				<button class="btn btn-outline-secondary border-0 flex-grow-1" title="{#Edit Field#}" aria-label="{#Edit Field#}" $onclick="this.editField()"><i class="bi bi-pencil"></i></button>
 				<button class="btn btn-outline-secondary border-0 flex-grow-1" title="{#Add Field#}" $onclick="this.addField()"><i class="bi bi-plus-lg"></i></button>
 				<button class="btn btn-outline-secondary border-0 flex-grow-1 text-danger" title="{#Delete Field#}" $onclick="this.deleteField()"><i class="bi bi-trash"></i></button>
                         </div>
@@ -1456,12 +1566,12 @@ globalThis.Component.register('DataGrid', container => {
             </div>
 		</Modal>
 
-		<Modal class="datagrid-row-modal" $.id="this.id + '_row_modal'" .title="{#Edit Row#}">
+		<Modal class="datagrid-row-modal" $.id="this.id + '_row_modal'" $.state.title="'{#Edit Row#}'">
 			<div slot="body"><AutoForm nobutton class="p-3" $oninput="thisNode.closest('DataGrid').rowFormChanged()" $onchange="thisNode.closest('DataGrid').rowFormChanged()"></AutoForm></div>
 			<div slot="footer" class="d-flex align-items-center w-100">
-				<span class="small text-muted me-auto" $text="((thisNode.closest('DataGrid').state.rowFormIndex ?? -1) + 1) + ' / ' + (thisNode.closest('DataGrid').state.list?.length || 0)"></span>
-				<button class="btn btn-outline-secondary" $disabled="thisNode.closest('DataGrid').state.rowFormIndex <= thisNode.closest('DataGrid').state.rowFormMin" $onclick="const grid=thisNode.closest('DataGrid');grid.showRowFormAt(grid.state.rowFormIndex-1)"><i class="bi bi-arrow-left"></i> {#Previous#}</button>
-				<button class="btn btn-outline-secondary" $disabled="thisNode.closest('DataGrid').state.rowFormIndex >= thisNode.closest('DataGrid').state.rowFormMax" $onclick="const grid=thisNode.closest('DataGrid');grid.showRowFormAt(grid.state.rowFormIndex+1)">{#Next#} <i class="bi bi-arrow-right"></i></button>
+				<span class="small text-muted me-auto" $text="(thisNode.closest('DataGrid').state.rowFormPosition + 1) + ' / ' + thisNode.closest('DataGrid').state.rowFormTotal"></span>
+				<button class="btn btn-outline-secondary" $disabled="thisNode.closest('DataGrid').state.rowFormPosition <= 0" $onclick="thisNode.closest('DataGrid').moveRowForm(-1)"><i class="bi bi-arrow-left"></i> {#Previous#}</button>
+				<button class="btn btn-outline-secondary" $disabled="thisNode.closest('DataGrid').state.rowFormPosition + 1 >= thisNode.closest('DataGrid').state.rowFormTotal" $onclick="thisNode.closest('DataGrid').moveRowForm(1)">{#Next#} <i class="bi bi-arrow-right"></i></button>
 				<button class="btn btn-secondary" $onclick="thisNode.closest('Modal').hide(true)">{#Close#}</button>
 			</div>
 		</Modal>
@@ -1477,47 +1587,70 @@ globalThis.Component.register('DataGrid', container => {
 			<div slot="footer"><button type="button" class="btn btn-secondary" $onclick="thisNode.closest('Modal').hide(true)">{#Cancel#}</button><button type="button" class="btn btn-primary ms-2" $disabled="!thisNode.closest('DataGrid').state.revealReason?.trim()" $onclick="thisNode.closest('DataGrid').submitProtectedReveal()"><i class="bi bi-eye me-1"></i>{#Reveal#}</button></div>
 		</Modal>
 
-		<div $if="!this.hasAttribute('notoolbar')" class="dt-toolbar border-bottom bg-body d-flex align-items-center px-3 py-1 shadow-sm text-nowrap" $.="this.ensureFooterHost(thisNode)" style="position:absolute; left:0; right:0; top:0; height:48px; z-index:30; overflow:hidden">
-                <div class="d-flex flex-wrap align-items-center flex-grow-1" style="min-width:0;gap:var(--ui-gap,.5rem)">
+        <Modal data-grid-help $if="this.hasAttribute('help') && !this.getAttribute('help')" $.state.title="'{#Data grid help#}'">
+          <dl slot="body" class="mb-0">
+            <dt>{#Navigate and filter#}</dt><dd>{#Scroll to browse. Open Column options beside a column name to sort or filter.#}</dd>
+            <dt>{#Select cells and rows#}</dt><dd>{#Drag across cells to select a range. Use the double-check button to select or clear all rows.#}</dd>
+            <dt>{#Keyboard#}</dt><dd>{#Use arrow keys to move between cells and Shift with arrow keys to select a range. Use Ctrl or Command with C to copy.#}</dd>
+            <dt $if="thisNode.closest('DataGrid')?.state.editable && !thisNode.closest('DataGrid')?.state.readonly">{#Edit and save#}</dt>
+            <dd $if="thisNode.closest('DataGrid')?.state.editable && !thisNode.closest('DataGrid')?.state.readonly">{#Double-click a cell or press F2 to edit. For text or numbers, press Enter to apply or Escape to cancel. Use Ctrl or Command with V to paste. The buttons beside the selection count edit or delete selected rows. To pin a column, open Column options and choose Edit Field. Click Save to keep changes.#}</dd>
+          </dl>
+          <div slot="footer" class="d-flex justify-content-end"><button type="button" class="btn btn-secondary" $onclick="thisNode.closest('Modal').hide()">{#Close#}</button></div>
+        </Modal>
+
+		<div $if="!this.hasAttribute('notoolbar')" class="dt-toolbar ui-toolbar bg-body d-flex align-items-center px-2 px-sm-3 text-nowrap" $class="this.getAttribute('toolbar')==='bottom'?'dt-toolbar-bottom ui-toolbar-footer border-top':'border-bottom'" $.="this.ensureFooterHost(thisNode)" style="position:absolute; left:0; right:0; top:0; height:48px; z-index:30; overflow:hidden">
+                <div class="dt-toolbar-tools d-flex flex-wrap align-items-center flex-grow-1 gap-2" $data-toolbar-group="this.getAttribute('toolbar')==='bottom'?'up':null">
                         <div slot-id="toolbar-start" class="d-flex align-items-center gap-2"></div>
-					<div class="d-flex align-items-center gap-1 text-muted me-3" style="font-size: 0.75rem">
-								<button type="button" class="btn btn-link p-0 border-0 lh-1" $onclick="this.state?.selectedRowCount ? this.clearSelection() : this.selectAllRows()" $title="this.state?.selectedRowCount ? '{#Clear Selection#}' : '{#Select All Rows#}'" aria-label="{#Toggle all rows selection#}"><i $class="this.state?.selectedRowCount ? 'bi bi-check-all fs-6 text-warning' : 'bi bi-check-all fs-6'"></i></button><span $text="this.state?.selectedRowCount || 0"></span><span>/</span><span $text="this.apiUrl ? (this.state?.total || 0) : (this.state?.list?.length || 0)"></span>
+					<div class="d-flex align-items-center gap-1 small text-body-secondary" role="group" aria-label="{#Grid selection#}">
+								<button type="button" class="btn btn-link p-0 border-0 lh-1" $onclick="(this.state?.selectedRowCount ? this.clearSelection() : this.selectAllRows()); thisNode.focus({preventScroll:true})" $title="this.state?.selectedRowCount ? '{#Clear Selection#}' : '{#Select All Rows#}'" aria-label="{#Toggle all rows selection#}"><i aria-hidden="true" $class="this.state?.selectedRowCount ? 'bi bi-check-all fs-6 text-primary-emphasis' : 'bi bi-check-all fs-6'"></i></button><span role="status" $text="(this.state?.selectedRowCount || 0) + ' / ' + (this.apiUrl ? (this.state?.total || 0) : (this.state?.list?.length || 0))"></span>
 					</div>
-                        <div $if="this.state?.editable && !this.state?.readonly" class="d-flex align-items-center gap-1 me-3">
-				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.addRow()" title="{#Add Row#}"><i class="bi bi-plus-lg text-primary"></i><span class="dt-toolbar-label ms-1">{#Add#}</span></button>
-				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.addField()" title="{#Add Field#}"><i class="bi bi-layout-three-columns text-primary"></i><span class="dt-toolbar-label ms-1">{#Field#}</span></button>
-				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.editSelectedRows()" $disabled="!this.state?.selectedRowCount" title="{#Edit Selected Rows#}"><i class="bi bi-pencil text-primary"></i><span class="dt-toolbar-label ms-1">{#Edit#}</span></button>
-				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.deleteSelectedRow()" $disabled="!this.state?.selectedRowCount" title="{#Delete Selected Rows#}"><i class="bi bi-trash text-danger"></i><span class="dt-toolbar-label ms-1">{#Delete#}</span></button>
+                        <div $if="this.state?.editable && !this.state?.readonly" class="d-flex align-items-center gap-1" data-toolbar-item>
+				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.editSelectedRows()" $disabled="!this.state?.selectedRowCount" title="{#Edit Selected Rows#}" aria-label="{#Edit Selected Rows#}"><i aria-hidden="true" class="bi bi-pencil text-primary-emphasis"></i><span class="dt-toolbar-label ms-1">{#Edit#}</span></button>
+				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.deleteSelectedRow()" $disabled="!this.state?.selectedRowCount" title="{#Delete Selected Rows#}" aria-label="{#Delete Selected Rows#}"><i aria-hidden="true" class="bi bi-trash text-danger-emphasis"></i><span class="dt-toolbar-label ms-1">{#Delete#}</span></button>
                         </div>
-							<label $if="this.state?.showAdvanced" class="small d-flex align-items-center mb-0 text-nowrap me-3" title="{#System Fields#}"><input class="form-check-input" type="checkbox" $bind="this.state.advancedMode"><i class="bi bi-eye mx-1 dt-toolbar-icon"></i><span class="dt-toolbar-label ms-1">{#System Fields#}</span></label>
+                        <div $if="this.state?.editable && !this.state?.readonly" class="d-flex align-items-center gap-1 border-start ps-2 ms-1" data-toolbar-item>
+				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.addRow()" title="{#Add Row#}" aria-label="{#Add Row#}"><i aria-hidden="true" class="bi bi-plus-lg text-primary-emphasis"></i><span class="dt-toolbar-label ms-1">{#Add#}</span></button>
+				<button class="btn btn-outline-secondary border-0 d-flex align-items-center px-2 py-1" $onclick="this.addField()" title="{#Add Field#}" aria-label="{#Add Field#}"><i aria-hidden="true" class="bi bi-layout-three-columns text-primary-emphasis"></i><span class="dt-toolbar-label ms-1">{#Field#}</span></button>
+                        </div>
+							<label $if="this.state?.showAdvanced" class="small d-flex align-items-center mb-0 text-nowrap me-3" data-toolbar-item title="{#System Fields#}"><input class="form-check-input" type="checkbox" $bind="this.state.advancedMode"><i class="bi bi-eye mx-1 dt-toolbar-icon"></i><span class="dt-toolbar-label ms-1">{#System Fields#}</span></label>
 							<div slot-id="footer-start" class="d-flex align-items-center gap-2 me-3"></div>
                 </div>
-				<div slot-id="toolbar-end" class="d-flex align-items-center gap-2"></div>
+				<button $if="this.hasAttribute('help')" type="button" class="btn btn-sm btn-link text-body-secondary" aria-label="{#Data grid help#}" title="{#Data grid help#}" $onclick="this.getAttribute('help') ? Dialog.alert(this.getAttribute('help')) : this.querySelector('[data-grid-help]').show()"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                <div slot-id="toolbar-end" class="d-flex align-items-center gap-2"></div>
 				<div slot-id="footer-end" class="d-flex align-items-center gap-2"></div>
-                <div $if="this.state?.editable && !this.state?.readonly" class="d-flex align-items-center gap-2">
+                <div $if="this.state?.editable && !this.state?.readonly" class="d-flex align-items-center gap-2 ms-auto">
 		<button class="btn btn-primary px-3 ms-2" $disabled="!this.state?.isDirty" $onclick="this.saveChanges()"><i class="bi bi-floppy me-1"></i>{#Save#}<span $if="this.getChangedRowCount()" $text="'(' + this.getChangedRowCount() + ')'" ></span></button>
                 </div>
         </div>
 </div>
 `), globalThis.Util.makeDom(/*html*/`
 <style>
-		DataGrid { display: block; }
+		DataGrid { display: block; container: ui-data-grid / inline-size; }
 		.dt-editor-overlay.dt-editor-code { width:min(760px, calc(100vw - 2rem)) !important; border:1px solid var(--bs-border-color) !important; }
 		.modal.datagrid-field-modal .modal-dialog, .modal.datagrid-row-modal .modal-dialog { width:min(920px, calc(100vw - 2rem)); max-width:none; }
 		.modal.datagrid-field-modal .modal-content, .modal.datagrid-row-modal .modal-content { border:1px solid var(--bs-border-color); border-radius:.375rem; box-shadow:0 .5rem 1.5rem rgba(0,0,0,.18); }
         .dt-root { font-size: var(--ui-item-font,1rem); }
+        .dt-root:focus-visible, .dt-body-row > .dt-cell:focus-visible { outline:2px solid var(--bs-primary-text-emphasis); outline-offset:-2px; }
+        .dt-body-row > .dt-cell { scroll-margin-block-start:var(--ui-grid-row,40px); }
 		.dt-row, .dt-header-row { display: grid; grid-template-columns: var(--dt-grid-template); width: var(--dt-row-width, max-content); min-width: 0; height: var(--ui-grid-row,40px); box-sizing: content-box; position: relative; }
 		DataGrid, .dt-root { width: 100%; min-width: 0; max-width: 100%; overflow: hidden !important; }
 		.dt-main { position: relative; min-height: 0; min-width: 0; width: 100%; max-width: 100%; flex: 1 1 auto; padding-top: 0; overflow-x: auto; overflow-y: auto; }
+		.dt-toolbar-tools {min-width:0;}
+		.dt-toolbar > :empty, .dt-toolbar-tools > :empty {display:none!important;}
 		.dt-toolbar { position: relative !important; order: -1; inset: auto !important; flex: 0 0 auto; min-height:var(--ui-toolbar-height,48px);height:auto !important;flex-wrap:wrap;gap:var(--ui-gap,.5rem); overflow: visible !important; }
+		.dt-toolbar.dt-toolbar-bottom {order:0;}
+		.dt-toolbar-bottom .dt-toolbar-tools {flex:1 1 0;flex-wrap:nowrap!important;min-width:min(100%,8rem);}
+		@container ui-data-grid (max-width: 10rem) { .dt-toolbar-bottom .dt-toolbar-tools {column-gap:.25rem!important;} }
+		.dt-toolbar .toolbar-overflow .btn:not(:disabled) { color:var(--bs-secondary-color); }
 		.dt-header-row { background-color: rgba(var(--bs-secondary-rgb), 0.08); }
 		.dt-body-row { background-color: rgba(var(--bs-secondary-rgb), 0.08) !important; cursor: pointer; }
-		.dt-body-row .dt-cell { background-color: var(--bs-body-bg); cursor: default; border-bottom: 1px solid var(--bs-border-color); }
-		.dt-header-row .dt-cell { background-color: var(--bs-tertiary-bg); cursor: default; border-bottom: 1px solid var(--bs-border-color); }
-		.dt-cell { white-space: nowrap; flex-shrink: 0; contain: content; }
+		.dt-body-row .dt-cell { background-color: var(--bs-body-bg); cursor: default; border-bottom: 1px solid var(--bs-border-color-translucent); }
+		.dt-header-row .dt-cell { background-color: var(--bs-tertiary-bg); cursor: default; border-bottom: 1px solid var(--bs-border-color-translucent); }
+		.dt-cell { border-inline-end-color:var(--bs-border-color-translucent)!important;white-space: nowrap; flex-shrink: 0; contain: content; }
 		.dt-toolbar-icon { display: none; }
-		@media (max-width: 1100px) { .dt-toolbar-label { display: none; } .dt-toolbar-icon { display: inline-block; } .dt-toolbar { padding-left: .5rem !important; padding-right: .5rem !important; } .dt-toolbar .gap-3 { gap: .5rem !important; } }
-        .dt-cell-selected { background-color: rgba(var(--bs-primary-rgb), 0.15) !important; outline: 1px solid var(--bs-primary); outline-offset: -1px; }
+		@container ui-data-grid (max-width: 1100px) { .dt-toolbar-label { display: none; } .dt-toolbar .toolbar-overflow .dropdown-menu:not(.toolbar-measuring) .dt-toolbar-label { display:inline; } .dt-toolbar-icon { display: inline-block; } .dt-toolbar { padding-left: .5rem !important; padding-right: .5rem !important; } .dt-toolbar .gap-3 { gap: .5rem !important; } }
+        .dt-cell-selected { background-color: var(--bs-primary-bg-subtle) !important; }
+        @media (forced-colors: active) { .dt-cell-selected { border-block-end-color: Highlight !important; } }
 		.dt-body-row:hover { background-color: var(--bs-secondary-bg) !important; }
 		.dt-cell-changed { color: var(--bs-warning-text-emphasis) !important; background-color: var(--bs-warning-bg-subtle) !important; }
 		.dt-drop-before { box-shadow: inset 3px 0 0 var(--bs-primary) !important; }
@@ -1525,7 +1658,8 @@ globalThis.Component.register('DataGrid', container => {
 		.dt-body-row.dt-drop-row::after { content: ''; position: absolute; inset: 0; z-index: 30; pointer-events: none; border-top: 3px solid var(--bs-primary); }
         .dt-drag-preview { background-color: var(--bs-body-bg); color: var(--bs-body-color); border-color: var(--bs-primary) !important; }
         .header-cell .header-menu-btn { opacity: 0; transition: opacity 0.2s; }
-        .header-cell:hover .header-menu-btn { opacity: 1; }
+        .header-cell:hover .header-menu-btn, .header-cell:focus-within .header-menu-btn { opacity: 1; }
+        @media (hover: none) { .header-cell .header-menu-btn { opacity: 1; } }
         .dt-column-menu { background-color: var(--bs-body-bg); border: 1px solid var(--bs-border-color); box-shadow: 0 10px 40px rgba(0,0,0,0.2) !important; z-index: 2100 !important; }
         .{ padding: 1px 5px; line-height: 1.5; }
 		.cursor-pointer { cursor: pointer; }

@@ -5,6 +5,25 @@ testData:
   slotGraph: { nodes: [{ id: n1, title: One, x: 0, y: 0 }, { id: n2, title: Two, x: 260, y: 0 }], edges: [{ id: e1, from: n1, to: n2, label: Next }], view: {} }
   extras: { node: [{ name: title, label: Topic, type: text }, { name: chapter, label: Chapter, type: number }], edge: [{ name: label, label: Relation, type: text }] }
 cases:
+  - name: short host keeps the toolbar and canvas inside its height
+    attributes: { id: subject, toolbar: true, class: flex-fill, "$.state.data": testData.slotGraph }
+    actions:
+      - script: |
+          const host = subject.parentElement
+          host.style.setProperty('flex', 'none', 'important')
+          host.style.height = '220px'
+          host.classList.add('d-flex', 'flex-column')
+          try {
+            const viewport = subject.querySelector('.graph-viewport').getBoundingClientRect()
+            const bounds = subject.getBoundingClientRect()
+            if (bounds.height > 220 || viewport.height <= 0 || viewport.bottom > bounds.bottom) {
+              throw Error(`Expected a bounded canvas inside a 220px host, got ${bounds.height}px`)
+            }
+          } finally {
+            host.style.removeProperty('height')
+            host.style.removeProperty('flex')
+            host.classList.remove('d-flex', 'flex-column')
+          }
   - name: render positions reciprocal routing selection preview and fit
     covers: [methods.selectNode, methods.selectEdge, methods.fit, state.previewItem, state.previewNode]
     attributes: { id: subject, node-width: 220, node-height: 100, toolbar: true, "$.state.data": testData.graph }
@@ -21,6 +40,28 @@ cases:
       - property: { path: subject.state.selectedEdgeId, equals: e1 }
       - property: { path: subject.state.previewItem.value.id, equals: e1 }
       - event: { name: select, count: 2 }
+  - name: keyboard opens node editor and returns to the same node
+    attributes: { id: subject, "$.state.data": testData.slotGraph }
+    actions:
+      - script: |
+          const press = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}))
+          const dialog = subject.querySelector('.graph-editor-modal')
+          subject.focus()
+          press('End')
+          const node = document.activeElement
+          if (node.dataset.nodeId !== 'n2') throw Error('End should focus the last node')
+          press('Enter')
+          const shown = new Promise(resolve => dialog.addEventListener('shown.bs.modal', resolve, {once:true}))
+          press('F2')
+          await shown
+          if (subject.state.editing?.id !== 'n2') throw Error('F2 should edit the focused node')
+          const hidden = new Promise(resolve => dialog.addEventListener('hidden.bs.modal', resolve, {once:true}))
+          press('Escape')
+          await hidden
+          if (document.activeElement !== node) throw Error('Closing the editor should restore focus to the node')
+    after:
+      - property: {path: subject.state.selectedNodeId, equals: n2}
+      - property: {path: subject.state.editing, equals: null}
   - name: schemas node and edge editing preserve custom fields
     covers: [methods.schemas, methods.editNode, methods.editEdge, methods.commitEdit, methods.cancelEdit, state.editing]
     attributes: { id: subject, "$.state.data": testData.graph, "$.state.extraSchemas": testData.extras }
@@ -111,3 +152,15 @@ cases:
     after:
       - script: "return !!subject.state.error"
       - event: { name: error, count: 1 }
+  - name: explicit connection mode selects or creates a directed edge
+    attributes: {id: subject, "$.state.data": testData.slotGraph}
+    actions:
+      - click: '#subject [data-node-id="n1"]'
+      - click: '#subject button[aria-pressed="false"]'
+      - click: '#subject [data-node-id="n2"]'
+      - script: "return subject.state.selectedEdgeId==='e1' && subject.state.data.edges.length===1"
+      - click: '#subject [data-node-id="n2"]'
+      - click: '#subject button[aria-pressed="false"]'
+      - click: '#subject [data-node-id="n1"]'
+    after:
+      - script: "return subject.state.data.edges.length===2 && subject.state.data.edges.some(edge=>edge.from==='n2' && edge.to==='n1')"

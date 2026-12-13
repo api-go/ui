@@ -1,6 +1,6 @@
 # @api-go/ui
 
-未发布的源码更新：15 个可交互模板系统，以及确认式资源/树选择、附件队列、图片预览、分步表单和日历浏览。见[验收记录](templates/COMPONENTS-REVIEW.md)与[下一轮计划](templates/NEXT-ROUND.md)。本次只提交源码，尚未发布 npm；下方 CDN 版本仍为已发布版本。
+可运行模板见[系统模板索引](templates/index.html)。下方 CDN 地址指向已发布版本。
 
 [English](README.md) | 中文
 
@@ -25,4 +25,4 @@ AI 辅助开发时，只需把统一入口 [https://github.com/api-go/ui/blob/ma
 
 PagedList 提供轻量列表/卡片、数据定义筛选和选择操作插槽，通过 ListDataSource 与独立 Pagination 联动。ui-link 统一链接按钮与下划线输入控件，ui-toolbar 统一密度间距。AutoForm 支持整份草稿异步校验并定位字段错误。
 
-See [UI design SOP](Interface-Design.md) and the three runnable systems in [templates](templates/index.html): admin layouts share business Views; mobile navigation adapts across bottom/rail/sidebar; desktop uses a resizable resource list and a narrow drawer. Theme declarations use static `dark light` meta and shared data-bs-theme CSS.
+布局示例见[工作台验收页](templates/review/index.html)，设计标准见 [UI SOP](Interface-Design.md)。

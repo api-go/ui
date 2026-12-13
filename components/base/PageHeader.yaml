@@ -3,6 +3,7 @@ kind: component
 src: /ui/components/base/PageHeader.js
 purpose: Consistent page title, description and wrapping actions without owning business commands.
 attributes:
+  compact: Use an intrinsic title width and smaller gap so short titles and actions fit on one row where space permits.
   heading: 'Initial title when state.title is absent.'
 state:
   title: 'Reactive page title; defaults to heading or empty.'

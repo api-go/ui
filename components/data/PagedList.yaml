@@ -1,17 +1,19 @@
 name: PagedList
 kind: component
 src: /ui/components/data/PagedList.js
-dependencies: [ListDataSource, Pagination, RequestState, Disposer]
+dependencies: [ListDataSource, Pagination, RequestState, Disposer, Toolbar]
 purpose: Lightweight paged object list with optional search, sorting and selection; custom item UI is a slot. No virtual scrolling, cell editing or TableDB protocol.
 attributes:
+  search-on-enter: 'Submit keywords on Enter, apply select filters immediately, and omit the visible search button. Filters that do not fit move to More filters.'
+  freeze-first: 'Keep the first table column visible while scrolling horizontally.'
   searchable: 'Boolean, absent by default; show the built-in search tool.'
   sortable: 'Boolean, absent by default; show sorting using state.sortoptions.'
   selectable: 'Boolean, absent by default; enable row checkboxes and page selection controls.'
   hidepagination: 'Boolean, absent by default; hide the integrated pager when using an external Pagination.'
   idfield: 'Stable primitive identity field, default id; required for selectable items.'
   scroll: [internal, document]
-  height: 'Internal scrolling height, CSS length; default 32rem. Use 100% in a bounded Pane/AppShell. Ignored in document mode.'
-  view: [list, cards]
+  height: 'Internal scrolling height, CSS length; default 32rem. Use 100% within a bounded flex layout. Ignored in document mode.'
+  view: [list, cards, table]
   hideheader: 'Boolean; initially hide the column header.'
 properties:
   source: 'Shared ListDataSource object. Bind $.source. Omitted creates an owned empty local source. Replacing it releases old subscriptions; a supplied source remains host-owned.'
@@ -25,8 +27,9 @@ state:
   selection: 'Array of selected primitive IDs; page-local, cleared by a new query or source replacement.'
   scroll: 'internal by default: only the content body scrolls; document lets content grow in normal flow.'
   height: 'Reactive internal scrolling height; default from height or 32rem.'
-  view: 'list (default) or cards. Both use the same toolbar, filters, source, selection and pager.'
+  view: 'list (default), cards or table. All use the same toolbar, filters, source, selection and pager.'
   showheader: 'Boolean, default true unless hideheader. Header is shown for list view with columns or a header slot; cards hide it.'
+  rowaction: 'Optional {label,icon?} table action in a frozen end column. Use a Bootstrap Icons name and handle rowaction in the host.'
   columns: 'Array {name,label?,class?,align?,format?}. class is Bootstrap column sizing (default col); align is start/center/end; optional format(value,item) returns display text. Default row renders these same columns under the header; cards show their labels and values.'
   filterfields: 'Filter schema, default source.filterfields or []. Each field is {name,label,type?,options?,field?,operator?,placeholder?}; types text/select/number/date. Schema labels are inline input-group labels; no separate label row. Local operators contains/eq/gte/lte are owned by ListDataSource. Remote adapter validates its accepted fields.'
   filterdraft: 'One reactive unapplied object bound to schema controls. Apply combines it with searchdraft; empty values are omitted. Applied values live only in the shared source.'
@@ -39,11 +42,13 @@ methods:
 events:
   selectionchange: 'detail is a fresh array of selected IDs.'
   querychange: 'detail is the applied query when a read starts, including search, sorting, paging and retry. Mirrors the shared source event.'
+  rowaction: 'detail {item} when the frozen end action is activated.'
   itemclick: 'detail {item} on double-click of item content; host owns business actions.'
 slots:
+  toolbar-actions: Fixed actions after the built-in search, filters and sort.
   item: 'Replace each item content using item and rowIndex. Selection checkbox remains component-owned. Host uses documented events; do not inspect internal DOM.'
   toolbar: 'Optional additional host tools below the optional built-in toolbar.'
-  selection-actions: 'Host-defined batch action buttons beside range/settings/selection/Clear in the single-line footer. Overlong actions scroll within their own region. Read state.selection and call existing business APIs in the host; component owns no business effects.'
+  selection-actions: 'Host-defined batch action buttons beside page settings and the current-page selection count in the single-line footer. Actions that do not fit move into the footer overflow menu. Read state.selection and call existing business APIs in the host; component owns no business effects.'
   settings: 'Append controls inside the default Pagination settings dropdown after its page-size select.'
   header: 'Replace the list column header. The receiver stays sticky inside the content scroll owner. Control visibility with showheader; cards omit it.'
   empty: 'Replace successful empty-result content.'

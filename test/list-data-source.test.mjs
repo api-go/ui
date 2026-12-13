@@ -19,6 +19,27 @@ test('local paging search sort size reset last-page recovery and disposal',async
   source.setQuery({search:''});await settle();source.setPage(7);await settle();await source.setItems([{id:99,name:'Only'}]);await settle();assert.equal(source.state.page,1);assert.equal(source.state.rows[0].id,99)
   source.dispose();assert.equal(await source.reload(),false)
 })
+test('restoring a query uses its result to validate the page',async()=>{
+  const items=Array.from({length:35},(_,i)=>({id:i+1,name:'Record '+(i+1)}))
+  const source=factory().create({items,page:4,pagesize:10})
+  await source.ready
+  const previous=source.query()
+  source.setQuery({search:'missing'})
+  await settle()
+  assert.equal(source.state.total,0)
+  const requested=[]
+  source.addEventListener('querychange',event=>requested.push(event.detail.page))
+  source.restoreQuery(previous)
+  await settle()
+  assert.deepEqual(requested,[4])
+  assert.equal(source.state.rows[0].id,31)
+  assert.equal(source.state.page,4)
+  source.restoreQuery({...previous,page:99,pagesize:20})
+  await settle()
+  assert.equal(source.state.page,2)
+  assert.equal(source.state.rows[0].id,21)
+  source.dispose()
+})
 test('remote requests abort superseded reads, retain rows after failure and block late disposed results',async()=>{
   const pending=[];const source=factory().create({auto:false,errorMessage:'Read failed',load:(query,signal)=>new Promise((resolve,reject)=>pending.push({query,signal,resolve,reject}))})
   const first=source.reload(),second=source.reload();assert.equal(pending[0].signal.aborted,true)

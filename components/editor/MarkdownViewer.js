@@ -55,7 +55,7 @@ globalThis.Component.register('MarkdownViewer', container => {
   MarkdownViewer pre { padding:1em; overflow:auto; border-radius:var(--bs-border-radius); background:var(--bs-tertiary-bg); }
   MarkdownViewer pre code { padding:0; background:transparent; font-size:.875rem; }
   MarkdownViewer table { display:block; width:max-content; max-width:100%; overflow:auto; border-collapse:collapse; }
-  MarkdownViewer th, MarkdownViewer td { padding:.4em .75em; border:1px solid var(--bs-border-color); }
+  MarkdownViewer th, MarkdownViewer td { min-inline-size:6em; padding:.4em .75em; border:1px solid var(--bs-border-color); }
   MarkdownViewer tr:nth-child(2n) { background:var(--bs-tertiary-bg); }
   MarkdownViewer img { max-width:100%; height:auto; }
   MarkdownViewer .contains-task-list { padding-left:1.5em; list-style:none; }

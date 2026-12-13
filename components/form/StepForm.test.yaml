@@ -27,3 +27,26 @@ cases:
       - script: "let resolve;subject.validator=()=>new Promise(r=>resolve=r);const pending=subject.next();subject.cancel();resolve('');if(await pending)throw Error('Canceled step advanced');subject.value='missing';if(subject.value!=='a')throw Error('Unknown restored route left empty panels')"
     after:
       - property: {path: subject.value, equals: a}
+  - name: closed overlays do not block the containing step
+    attributes: {id: subject, '$.steps': "[{id:'a'},{id:'b'}]"}
+    slots:
+      step: |
+        <div $if="step.id==='a'">
+          <input required value="Ada" aria-label="Name">
+          <div class="dropdown-menu"><input type="number" required aria-label="Page"></div>
+          <div inert><input required aria-label="Inactive control"></div>
+        </div>
+    actions:
+      - click: '#subject .ui-toolbar button.btn-primary'
+    after:
+      - property: {path: subject.value, equals: b}
+  - name: cancel and primary actions share a right-aligned footer
+    attributes: {id: subject, '$.steps': "[{id:'details'},{id:'review'}]"}
+    after:
+      - script: |
+          const actions = subject.querySelector('.ui-toolbar')
+          const [cancel, next] = actions.querySelectorAll('button')
+          const left = cancel.getBoundingClientRect(), right = next.getBoundingClientRect()
+          return getComputedStyle(actions).justifyContent === 'flex-end' &&
+            Math.abs(left.top - right.top) <= 1 && left.right <= right.left &&
+            Math.abs(right.right - actions.getBoundingClientRect().right) <= 1

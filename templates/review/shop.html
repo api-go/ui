@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>移动电商</title>
+  <script src="../../ui.js" components="Nav,Toast,Dialog,AutoForm"></script>
+  <script>
+    Bootstrap.config({ bindDarkMode: [LocalStorage, 'darkMode'] })
+    Hash.shopPage ??= 'home'
+    State.shopNav = [
+      {type:'button',name:'home',label:'首页',icon:'house'},
+      {type:'button',name:'categories',label:'分类',icon:'grid'},
+      {type:'button',name:'cart',label:'购物车',icon:'cart3'},
+      {type:'button',name:'account',label:'我的',icon:'person'}
+    ]
+    const products = [
+      {id:'trail',name:'山野随行杯',category:'通勤',price:89,image:'assets/cup-front.svg',note:'轻量杯身，适合通勤和短途出行。'},
+      {id:'desk',name:'桌面保温杯',category:'居家',price:109,image:'assets/cup-desk.svg',note:'宽口设计，日常饮用和清洗都方便。'},
+      {id:'mini',name:'轻便随行杯',category:'通勤',price:69,image:'assets/cup-front.svg',note:'小容量杯身，方便放入随身包。'},
+      {id:'set',name:'双杯套装',category:'居家',price:159,image:'assets/cup-set.svg',note:'两只杯组合，适合家庭日常使用。'}
+    ]
+    const categories = ['全部', '通勤', '居家']
+    const productViews = [
+      {name:'grid',label:'大图',icon:'grid'},
+      {name:'list',label:'列表',icon:'list-ul'}
+    ]
+    const catalog = () => {
+      if (Hash.shopPage === 'home') return products
+      const query = (Hash.shopSearch || '').trim()
+      const rows = products.filter(item =>
+        (!Hash.shopCategory || Hash.shopCategory === '全部' || item.category === Hash.shopCategory) &&
+        item.name.includes(query))
+      if (Hash.shopSort === 'price') rows.sort((a,b)=>a.price-b.price)
+      if (Hash.shopSort === '-price') rows.sort((a,b)=>b.price-a.price)
+      return rows
+    }
+    State.shopQuantity = 1
+    let previousProduct = Hash.shopProduct
+    Hash.__watch('shopProduct', id => {
+      const returnTo = previousProduct
+      previousProduct = id
+      State.shopQuantity = 1
+      if (id === returnTo) return
+      requestAnimationFrame(() => {
+        if (id !== Hash.shopProduct) return
+        if (id) {
+          document.querySelector('main').scrollTo(0, 0)
+          document.getElementById('product-title')?.focus()
+        } else if (returnTo) {
+          document.getElementById('product-card-' + returnTo)?.focus()
+        }
+      })
+    })
+    const product = () => products.find(item=>item.id===Hash.shopProduct)
+    const cart = () => LocalStorage.shopDemoCart||{}
+    const cartLimit = 99
+    const total = () => products.reduce((sum,item)=>sum+item.price*(cart()[item.id]||0),0)
+    State.shopAddress = NewState({ name:'', phone:'', address:'' })
+    State.shopDelivery = 'standard'
+    const deliveryOptions = [
+      {name:'standard',label:'标准配送',fee:0},
+      {name:'express',label:'加急配送',fee:12}
+    ]
+    const delivery = () => deliveryOptions.find(option=>option.name===State.shopDelivery)
+    const addressFields = [
+      {name:'name',label:'收件人',type:'text',setting:{required:true,autocomplete:'name'}},
+      {name:'phone',label:'手机号',type:'text',setting:{required:true,autocomplete:'tel',inputmode:'tel',pattern:'[0-9]{11}'}},
+      {name:'address',label:'详细地址',type:'text',setting:{required:true,autocomplete:'street-address'}}
+    ]
+    const checkoutStep = () => total() && Hash.shopStep ? State.shopAddressReady && ['delivery','review'].includes(Hash.shopStep) ? Hash.shopStep : 'address' : null
+    function goCheckout(step) {
+      Hash.shopStep = step
+      requestAnimationFrame(() => {
+        document.querySelector('main').scrollTop = 0
+        document.getElementById(step ? 'checkout-title' : 'cart-title')?.focus()
+      })
+    }
+    function checkout() {
+      if (!total() || checkoutStep()!=='review') return
+      const order = { amount:total()+delivery().fee, count:Object.values(cart()).reduce((sum,count)=>sum+count,0) }
+      LocalStorage.shopDemoOrder = order
+      State.shopReceipt = order.amount
+      LocalStorage.shopDemoCart = {}
+      Hash.shopStep = null
+      State.shopAddressReady = false
+      State.shopAddress = NewState({name:'',phone:'',address:''})
+      requestAnimationFrame(() => document.getElementById('receipt-title')?.focus())
+    }
+    function openShopAccount() {
+      Hash.shopPage = 'account'
+      State.shopReceipt = null
+      requestAnimationFrame(() => document.getElementById('shop-account-title')?.focus())
+    }
+    function browseCatalog() {
+      State.shopReceipt = null
+      Hash.shopPage = 'categories'
+      requestAnimationFrame(() => {
+        document.querySelector('main').scrollTop = 0
+        document.getElementById('shop-catalog-title')?.focus()
+      })
+    }
+    function changeQuantity(id, delta) {
+      const next = {...cart()}
+      const quantity = Math.min(cartLimit, (next[id]||0)+delta)
+      if (quantity>0) next[id]=quantity
+      else delete next[id]
+      LocalStorage.shopDemoCart=next
+      if (!quantity) {
+        const index = products.findIndex(item => item.id === id)
+        const neighbor = products.slice(index + 1).find(item => next[item.id])
+          ?? products.slice(0, index).findLast(item => next[item.id])
+        requestAnimationFrame(() => document.getElementById(neighbor ? 'cart-decrease-' + neighbor.id : 'shopEmptyCartBrowse')?.focus())
+      }
+    }
+  </script>
+</head>
+<body class="d-flex flex-column vh-100 overflow-hidden">
+  <header class="py-2 flex-shrink-0">
+    <div class="container-xl d-flex justify-content-between align-items-center">
+      <strong><i class="bi bi-bag me-1 text-primary-emphasis" aria-hidden="true"></i>日常商店</strong>
+      <button class="btn btn-link text-body text-decoration-none px-0" type="button" aria-label="打开购物车" $onclick="Hash.go({shopPage:'cart',shopProduct:null})"><i class="bi bi-cart3" aria-hidden="true"></i><span class="ms-1 small fw-semibold" $text="Object.values(cart()).reduce((sum,count)=>sum+count,0)"></span></button>
+    </div>
+  </header>
+  <main class="flex-fill overflow-auto border-top">
+    <section class="container-xl py-3 py-md-4" $if="!product()&&['home','categories'].includes(Hash.shopPage)">
+      <div class="row g-0 bg-body-tertiary rounded-4 overflow-hidden align-items-center mb-4" $if="Hash.shopPage==='home'">
+        <div class="col p-3 p-md-4">
+          <p class="small text-body-secondary mb-2">日常饮具</p>
+          <h1 class="display-6 fw-semibold mb-3">随身好物</h1>
+          <button class="btn btn-primary rounded-pill px-3 fw-semibold" type="button" $onclick="browseCatalog()">浏览分类</button>
+        </div>
+        <div class="col-4 col-sm-3 col-lg-2"><div class="ratio ratio-1x1"><img class="object-fit-contain" alt="" src="assets/cup-front.webp"></div></div>
+      </div>
+      <h1 id="shop-catalog-title" tabindex="-1" class="h4 mb-3" $if="Hash.shopPage==='categories'">商品分类</h1>
+      <input id="shopSearch" class="form-control mb-3" type="search" placeholder="搜索商品" aria-label="搜索商品" $bind="Hash.shopSearch" $if="Hash.shopPage==='categories'">
+      <div class="d-flex gap-2 mb-3 flex-wrap" $if="Hash.shopPage==='categories'" aria-label="分类筛选">
+        <button class="btn btn-sm rounded-pill px-3" type="button" $each="categories" as="category" $class="(Hash.shopCategory||'全部')===category?'bg-primary-subtle text-primary-emphasis fw-semibold':'bg-body-tertiary text-body-secondary'" $aria-pressed="String((Hash.shopCategory||'全部')===category)" $onclick="Hash.shopCategory=category" $text="category"></button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0" $if="Hash.shopPage==='home'">商品推荐</h2>
+        <span class="small text-body-secondary" role="status" $if="Hash.shopPage==='categories'" $text="catalog().length+' 件商品'"></span>
+        <select class="form-select form-select-sm w-auto mw-100 ms-auto" aria-label="商品排序" $if="Hash.shopPage==='categories'" $bind="Hash.shopSort">
+          <option value="">推荐排序</option><option value="price">价格从低到高</option><option value="-price">价格从高到低</option>
+        </select>
+        <div class="btn-group btn-group-sm flex-shrink-0 border border-secondary-subtle rounded" role="group" aria-label="商品展示方式">
+          <button class="btn btn-link" type="button" $each="productViews" as="view" $aria-label="view.label" $title="view.label" $class="(Hash.shopView||'grid')===view.name?'bg-primary-subtle text-primary-emphasis':''" $aria-pressed="String((Hash.shopView||'grid')===view.name)" $onclick="Hash.shopView=view.name"><i $class="'bi bi-'+view.icon" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="row g-3">
+        <article $class="Hash.shopView==='list'?'col-12':'col-6 col-sm-4 col-lg-3'" $each="catalog()" as="item" key="id">
+          <button class="btn border-0 p-0 text-start w-100 h-100 d-flex" type="button" $id="'product-card-'+item.id" $class="Hash.shopView==='list'?'align-items-center gap-3':'flex-column'" $onclick="Hash.shopProduct=item.id">
+            <span class="flex-shrink-0" $class="Hash.shopView==='list'?'col-3 col-sm-2 col-lg-1':'w-100'">
+              <span class="d-block ratio ratio-1x1 bg-body-tertiary rounded-3 overflow-hidden"><img class="object-fit-cover w-100 h-100" alt="" $src="item.image"></span>
+            </span>
+            <span class="py-2">
+              <strong class="d-block text-body" $text="item.name"></strong>
+              <span class="d-none d-md-block small text-body-secondary" $if="Hash.shopView==='list'" $text="item.note"></span>
+              <span class="fw-semibold d-block mt-1 text-primary-emphasis" $text="'¥'+item.price"></span>
+            </span>
+          </button>
+        </article>
+      </div>
+      <div class="text-center py-4" $if="!catalog().length">
+        <p class="text-body-secondary mb-1">没有符合条件的商品。</p>
+        <button class="btn btn-link" type="button" $onclick="Hash.go({shopSearch:null,shopCategory:null});document.getElementById('shopSearch').focus()">清除筛选</button>
+      </div>
+    </section>
+    <section class="container-lg py-3 py-md-4" $if="product()">
+      <button class="btn btn-sm btn-link px-0 mb-2" type="button" $onclick="Hash.shopProduct=null"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>返回商品列表</button>
+      <div class="row g-3 g-md-4">
+        <div class="col-md-6"><div class="ratio ratio-4x3 rounded overflow-hidden bg-body-secondary"><img class="object-fit-cover" $alt="product().name" $.src="product().image"></div></div>
+        <div class="col-md-6">
+          <h1 class="h3" id="product-title" tabindex="-1" $text="product().name"></h1>
+          <p class="h4 text-primary-emphasis" $text="'¥'+product().price"></p>
+          <p class="text-body-secondary mb-2 mb-md-3" $text="product().note"></p>
+          <div class="d-flex flex-wrap align-items-end gap-2 border-top pt-2 pt-md-3">
+            <label class="small text-body-secondary flex-shrink-0">数量
+              <select class="form-select mt-1" $bind="State.shopQuantity"><option $each="[1,2,3,4,5]" $value="item" $text="item"></option></select>
+            </label>
+            <button class="btn btn-primary flex-fill fw-semibold" type="button" $disabled="(cart()[product().id]||0)+Number(State.shopQuantity)>cartLimit" $onclick="changeQuantity(product().id,Number(State.shopQuantity));Toast.show('已加入购物车',{type:'success',delay:1800,buttons:[]})" $text="(cart()[product().id]||0)+Number(State.shopQuantity)>cartLimit?'超出数量上限':'加入购物车'"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="container-xl py-3 py-md-5 text-center" $if="Hash.shopPage==='cart'&&State.shopReceipt" aria-labelledby="receipt-title">
+      <i class="bi bi-check-circle fs-1 text-success-emphasis" aria-hidden="true"></i>
+      <h1 class="h4 d-table mx-auto mt-3 mb-2" id="receipt-title" tabindex="-1">演示订单已提交</h1>
+      <p class="text-body-secondary mb-4" $text="'订单金额 ¥'+State.shopReceipt"></p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <button type="button" class="btn btn-link" $onclick="openShopAccount()">查看订单</button>
+        <button class="btn btn-primary fw-semibold" type="button" $onclick="browseCatalog()">继续选购</button>
+      </div>
+    </section>
+    <section class="container-lg py-2 py-md-4" $if="!product()&&Hash.shopPage==='cart'&&!State.shopReceipt&&!checkoutStep()">
+      <div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-6">
+        <h1 id="cart-title" tabindex="-1" class="h4 d-table mb-2 mb-md-3">购物车</h1>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2" $each="products.filter(item=>cart()[item.id])" as="item" key="id">
+            <div class="d-flex align-items-center gap-2">
+              <img width="52" height="52" class="rounded object-fit-cover" alt="" $src="item.image">
+              <div><strong class="d-block" $text="item.name"></strong><span class="small text-body-secondary" $text="'¥'+item.price"></span></div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto" role="group" $aria-label="item.name">
+              <button class="btn btn-sm btn-outline-secondary" type="button" $id="'cart-decrease-'+item.id" $aria-label="cart()[item.id]===1?'移除商品':'减少数量'" $title="cart()[item.id]===1?'移除商品':'减少数量'" $onclick="changeQuantity(item.id,-1)"><i class="bi" $class="cart()[item.id]===1?'bi-trash':'bi-dash-lg'" aria-hidden="true"></i></button>
+              <span class="font-monospace" $text="String(cart()[item.id]).padStart(String(cartLimit).length, '\u00a0')"></span>
+              <button class="btn btn-sm btn-outline-secondary" type="button" aria-label="增加数量" $disabled="cart()[item.id]>=cartLimit" $onclick="changeQuantity(item.id,1)"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            </div>
+          </li>
+        </ul>
+        <div class="text-center py-4" $if="!total()">
+          <p class="text-body-secondary">购物车还是空的。</p>
+          <button id="shopEmptyCartBrowse" class="btn btn-link" type="button" $onclick="browseCatalog()">浏览商品</button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top py-2 py-md-3" $if="total()">
+          <strong $text="'合计 ¥'+total()"></strong>
+          <button class="btn btn-primary fw-semibold" type="button" $onclick="goCheckout('address')">模拟结算</button>
+        </div>
+      </div></div>
+    </section>
+    <section class="container-lg py-3 py-md-4" $if="Hash.shopPage==='cart'&&!State.shopReceipt&&checkoutStep()">
+      <div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-6">
+        <button class="btn btn-link px-0 mb-2" type="button" $onclick="goCheckout({address:null,delivery:'address',review:'delivery'}[checkoutStep()])"><i class="bi bi-arrow-left me-2" aria-hidden="true"></i><span $text="checkoutStep()==='address'?'返回购物车':'上一步'"></span></button>
+        <h1 id="checkout-title" tabindex="-1" class="h4 d-table mb-3" $text="({address:'收货地址',delivery:'配送方式',review:'核对订单'})[checkoutStep()]"></h1>
+        <AutoForm $if="checkoutStep()==='address'" vertical submitlabel="下一步" $.state.data="State.shopAddress" $.state.schema="addressFields" $onsubmit="event.preventDefault();State.shopAddressReady=true;goCheckout('delivery')"></AutoForm>
+        <section $if="checkoutStep()==='delivery'">
+          <div class="list-group mb-3" role="radiogroup" aria-labelledby="checkout-title">
+            <label class="list-group-item list-group-item-action d-flex align-items-center gap-2" $each="deliveryOptions" as="option" key="name" $class="State.shopDelivery===option.name?'bg-primary-subtle fw-semibold':''">
+              <input type="radio" name="delivery" class="form-check-input m-0" $value="option.name" $bind="State.shopDelivery">
+              <span $text="option.label"></span><span class="ms-auto text-body-secondary" $text="option.fee?'¥'+option.fee:'免费'"></span>
+            </label>
+          </div>
+          <button class="btn btn-primary d-block ms-auto" type="button" $onclick="goCheckout('review')">核对订单</button>
+        </section>
+        <section $if="checkoutStep()==='review'">
+          <dl>
+            <dt>收货地址</dt><dd class="text-break" $text="[State.shopAddress.name,State.shopAddress.phone,State.shopAddress.address].join(' · ')"></dd>
+            <dt>配送方式</dt><dd $text="delivery().label"></dd>
+          </dl>
+          <ul class="list-group list-group-flush mb-3">
+            <li class="list-group-item px-0 d-flex justify-content-between" $each="products.filter(item=>cart()[item.id])" as="item" key="id"><span $text="item.name+' × '+cart()[item.id]"></span><span $text="'¥'+item.price*cart()[item.id]"></span></li>
+            <li class="list-group-item px-0 d-flex justify-content-between"><span>运费</span><span $text="'¥'+delivery().fee"></span></li>
+          </ul>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <strong $text="'合计 ¥'+(total()+delivery().fee)"></strong>
+            <button class="btn btn-primary" type="button" $disabled="!total()" $onclick="checkout()">提交演示订单</button>
+          </div>
+        </section>
+      </div></div>
+    </section>
+    <section class="container-lg py-3 py-md-4" $if="!product()&&Hash.shopPage==='account'">
+      <div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-6">
+        <h1 id="shop-account-title" tabindex="-1" class="h4 mb-4">我的</h1>
+        <section aria-labelledby="shop-orders-title" class="mb-4">
+          <h2 id="shop-orders-title" class="h6 mb-3">最近订单</h2>
+          <div class="bg-body-tertiary rounded p-3" $if="LocalStorage.shopDemoOrder">
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+              <strong>演示订单</strong><span class="text-success-emphasis">已提交</span>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between gap-2 mt-2">
+              <span class="text-body-secondary" $text="LocalStorage.shopDemoOrder.count+' 件商品'"></span>
+              <strong $text="'¥'+LocalStorage.shopDemoOrder.amount"></strong>
+            </div>
+          </div>
+          <div class="bg-body-tertiary rounded p-3" $if="!LocalStorage.shopDemoOrder">
+            <p class="text-body-secondary mb-1">暂无订单</p>
+            <button class="btn btn-link px-0" type="button" $onclick="browseCatalog()">浏览商品</button>
+          </div>
+        </section>
+        <div class="d-flex align-items-center justify-content-between gap-3 py-2">
+          <label for="shop-dark-mode">深色模式</label>
+          <div class="form-check form-switch m-0">
+            <input id="shop-dark-mode" type="checkbox" role="switch" class="form-check-input" $bind="LocalStorage.darkMode">
+          </div>
+        </div>
+      </div></div>
+    </section>
+  </main>
+  <div class="border-top flex-shrink-0 bg-body">
+    <Nav class="container-xl" orientation="bar" $.state.list="State.shopNav" $bind="Hash.shopPage" $onchange="Hash.shopProduct=null;Hash.shopStep=null;State.shopReceipt=null"></Nav>
+  </div>
+</body>
+</html>

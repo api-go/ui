@@ -43,12 +43,10 @@ globalThis.Component.register('TagsInput', container => {
         container._addTag(input.value)
         input.value = ''
     }
-	container._tagKeydown = (index, event) => {
-		if (!['Backspace', 'Delete'].includes(event.key)) return
-		event.preventDefault()
+	container._removeAndFocus = index => {
 		container._removeTag(index)
 		queueMicrotask(() => {
-			const buttons = globalThis.$$(container, 'button')
+			const buttons = globalThis.$$(container, '[data-tag-remove]')
 			;(buttons.length ? buttons[index > 0 ? index - 1 : 0] : globalThis.$(container, 'input'))?.focus()
 		})
 	}
@@ -61,14 +59,16 @@ globalThis.Component.register('TagsInput', container => {
 }, globalThis.Util.makeDom(/*html*/`
 <div $class="form-control position-relative d-flex flex-wrap gap-1 align-items-center \${this.sm ? 'form-control-sm' : ''}" style="cursor:text">
   <template $each="this.state.value">
-    <button type="button" class="btn  btn-outline-primary rounded-pill py-0 px-2" $onkeydown="this._tagKeydown(index,event)" $text="item"></button>
+    <button type="button" class="btn btn-link bg-primary-subtle text-primary-emphasis text-decoration-none rounded-pill py-0 px-2 text-break" data-tag-remove $aria-label="'{#Remove#}: '+item" $onclick="this._removeAndFocus(index)" $onkeydown="if(event.key==='Backspace'||event.key==='Delete'){event.preventDefault();this._removeAndFocus(index)}"><span $text="item"></span><i class="bi bi-x ms-1" aria-hidden="true"></i></button>
   </template>
-  <input type="text" class="border-0 shadow-none py-0 px-2 flex-grow-1 bg-transparent" $placeholder="this.placeholder || '{#new tag name#}'" style="min-width:100px;width:0;outline:none" $onchange="event.stopPropagation()" $oninput="event.stopPropagation()" $onblur="setTimeout(()=>this._commitInput(thisNode),150)" $onkeydown="this._inputKeydown(thisNode,event)">
+  <input type="text" class="border-0 shadow-none py-0 px-2 flex-grow-1 bg-transparent" $placeholder="this.placeholder || '{#new tag name#}'" style="min-width:100px;width:0" $onchange="event.stopPropagation()" $oninput="event.stopPropagation()" $onblur="setTimeout(()=>this._commitInput(thisNode),150)" $onkeydown="this._inputKeydown(thisNode,event)">
 <div $if="this.availableOptions().length" class="dropdown-menu tags-input-options w-100 mt-1 overflow-auto" style="max-height:220px;top:100%;left:0">
   <button $each="this.availableOptions()" type="button" class="dropdown-item py-1" $text="this.optionLabel(item)" $onclick="this._addTag(this.optionValue(item))"></button>
 </div>
 </div>
 `), globalThis.Util.makeDom(/*html*/`<style>
+TagsInput input::placeholder {color:var(--bs-secondary-color);opacity:1}
+TagsInput input:focus-visible {outline:2px solid var(--bs-primary-text-emphasis);outline-offset:1px;border-radius:var(--bs-border-radius)}
 TagsInput button:focus {background-color:var(--bs-btn-hover-bg);color:var(--bs-btn-hover-color)}
 TagsInput:focus-within .tags-input-options {display:block}
 </style>`))

@@ -1,0 +1,95 @@
+<script>
+  State.sampleFields ??= NewState(LocalStorage.sampleActivity || {name:'', date:'2026-12-13', accent:'#4263eb', icon:'calendar3', tags:['公开'], category:'', owner:'', reviewer:'', attachments:[], contacts:[]})
+  State.sampleFields.collaborators ??= []
+  for (const contact of State.sampleFields.contacts) contact.id ??= UUID.make()
+  async function validateSampleContacts(rows) {
+    await new Promise(resolve=>setTimeout(resolve,350))
+    const names = new Set()
+    const errors = {}
+    for (const {id,name} of rows) {
+      const key = name.trim().toLowerCase()
+      if (!key) errors[id] = {name:'{#请填写联系人姓名。#}'}
+      else if (names.has(key)) errors[id] = {name:'{#此联系人已添加。#}'}
+      names.add(key)
+    }
+    return errors
+  }
+  const sampleFields = [
+    {name:'name',label:'{#活动名称#}',type:'text',setting:{required:true}},
+    {name:'date',label:'{#活动日期#}',type:'DatePicker',setting:{label:'{#活动日期#}'}},
+    {name:'accent',label:'{#识别颜色#}',type:'ColorPicker'},
+    {name:'icon',label:'{#分类图标#}',type:'IconPicker'},
+    {name:'tags',label:'{#标签#}',type:'TagsInput',placeholder:'添加标签',colspan:'full'}
+  ]
+  const samplePeople = [{id:'wen',name:'林文'},{id:'ning',name:'周宁'},{id:'yue',name:'陈悦'}]
+  const sampleOwners = [...samplePeople, ...Array.from({length: 24}, (_, index) => ({
+    id: 'member-'+(index+1), name: '协作成员 '+String(index+1).padStart(2,'0')
+  }))]
+  const sampleCategories = [{id:'public',label:'公开活动'},{id:'talk',label:'讲座',parent:'public'},{id:'tour',label:'参访',parent:'public'},
+    {id:'internal',label:'内部活动'},{id:'training',label:'培训',parent:'internal'}]
+  const sampleSteps = [{id:'basics',label:'{#基本信息#}'},{id:'people',label:'{#人员与附件#}'},{id:'review',label:'{#核对#}'}]
+  async function validateSampleActivity({name}) {
+    if (!name?.trim()) return {name:'{#请填写活动名称。#}'}
+    await new Promise(resolve=>setTimeout(resolve,350))
+    return name.trim()==='活动简报' ? {name:'{#该活动名称已存在，请换一个名称。#}'} : {}
+  }
+  async function validateSampleStep({id}) {
+    if (id === 'people') return await sampleContacts.validate() ? '' : '{#请检查联系人。#}'
+    if (id !== 'review') return ''
+    const {name, contacts} = State.sampleFields
+    const [activityErrors, contactErrors] = await Promise.all([
+      validateSampleActivity({name}), validateSampleContacts(contacts)
+    ])
+    return activityErrors.name || (Object.keys(contactErrors).length ? '{#请检查联系人。#}' : '')
+  }
+  const findSamplePerson = ({query,values})=>samplePeople.filter(item=>values.length?values.includes(item.id):item.name.includes(query))
+  const previewAttachment = async file => {
+    if (State.sampleAttachmentFail) {
+      State.sampleAttachmentFail = false
+      throw Error('Simulated attachment failure')
+    }
+    return {id:UUID.make(),name:file.name,size:file.size}
+  }
+  const saveSampleActivity = () => {
+    LocalStorage.sampleActivity = JSON.parse(JSON.stringify(State.sampleFields))
+    Toast.show('{#活动草稿已保存到此浏览器#}',{type:'success'})
+  }
+</script>
+<section class="container-lg py-3 py-md-4 overflow-auto">
+  <PageHeader class="mb-3" heading="{#活动资料#}"></PageHeader>
+  <StepForm $.validator="validateSampleStep" $.steps="sampleSteps" $bind="Hash.sampleFormStep" $onfinish="saveSampleActivity()" $oncancel="Hash.sampleFormStep='basics'">
+    <template slot="step">
+      <AutoForm $if="step.id==='basics'" columns="2" nobutton $.state.schema="sampleFields" $.state.data="State.sampleFields" $.validator="validateSampleActivity"></AutoForm>
+      <div class="row g-3" $if="step.id==='people'">
+        <div class="col-12 col-md-6"><div class="form-label">{#活动类别#}</div><TreeSelect mode="cascade" title="{#选择类别#}" $.items="Cookie.language?.startsWith('en') ? sampleCategories.map(item=>({...item,label:english[item.label]})) : sampleCategories" $bind="State.sampleFields.category"></TreeSelect></div>
+        <div class="col-12 col-md-6"><div class="form-label">{#负责人#}</div><ResourcePicker title="{#选择负责人#}" idfield="id" labelfield="name" $.items="sampleOwners" $bind="State.sampleFields.owner"></ResourcePicker></div>
+        <div class="col-12 col-md-6"><RemoteSelect label="{#搜索审核人#}" $.load="findSamplePerson" $bind="State.sampleFields.reviewer"></RemoteSelect></div>
+        <div class="col-12 col-md-6"><div class="form-label">{#协作成员#}</div><ResourcePicker multiple title="{#选择协作成员#}" $.items="sampleOwners" $bind="State.sampleFields.collaborators"></ResourcePicker></div>
+        <div class="col-12"><h2 class="h6">{#协作联系人#}</h2><ItemCollection id="sampleContacts" reorder-controls $.validator="validateSampleContacts" $bind="State.sampleFields.contacts" $onbeforeadd="if(!event.detail.item.name?.trim()){event.preventDefault();Toast.show('{#请填写联系人姓名。#}',{type:'warning',buttons:[]})}else event.detail.item.id=UUID.make()">
+          <template slot="item"><input class="form-control" name="name" aria-label="{#编辑联系人姓名#}" required $bind="item.name"></template>
+          <input slot="creator" class="form-control" aria-label="{#联系人姓名#}" placeholder="{#联系人姓名#}" $bind="this.newItem.name">
+        </ItemCollection></div>
+        <div class="col-12">
+          <h2 class="h6">{#本地附件#}</h2>
+          <FileUpload maxfiles="3" $.upload="previewAttachment" $bind="State.sampleFields.attachments">
+            <span slot="prompt">{#仅暂存文件名和大小#}</span>
+          </FileUpload>
+          <label class="form-check mt-2"><input type="checkbox" class="form-check-input" $bind="State.sampleAttachmentFail"><span class="form-check-label">{#模拟下次暂存失败#}</span></label>
+        </div>
+      </div>
+      <dl class="row text-break" $if="step.id==='review'">
+        <dt class="col-5">{#活动#}</dt><dd class="col-7" $text="State.sampleFields.name||'{#未填写#}'"></dd>
+        <dt class="col-5">{#日期#}</dt><dd class="col-7" $text="State.sampleFields.date"></dd>
+        <dt class="col-5">{#识别颜色#}</dt><dd class="col-7" $text="State.sampleFields.accent"></dd>
+        <dt class="col-5">{#分类图标#}</dt><dd class="col-7"><i class="bi me-2" $if="State.sampleFields.icon" $class="'bi-'+State.sampleFields.icon" aria-hidden="true"></i><span $text="State.sampleFields.icon||'{#未选择#}'"></span></dd>
+        <dt class="col-5">{#标签#}</dt><dd class="col-7" $text="State.sampleFields.tags.join('、')||'{#未填写#}'"></dd>
+        <dt class="col-5">{#活动类别#}</dt><dd class="col-7" $text="'{#'+(sampleCategories.find(item=>item.id===State.sampleFields.category)?.label||'未选择')+'#}'"></dd>
+        <dt class="col-5">{#负责人#}</dt><dd class="col-7" $text="sampleOwners.find(item=>item.id===State.sampleFields.owner)?.name||'{#未选择#}'"></dd>
+        <dt class="col-5">{#审核人#}</dt><dd class="col-7" $text="samplePeople.find(item=>item.id===State.sampleFields.reviewer)?.name||'{#未选择#}'"></dd>
+        <dt class="col-5">{#协作成员#}</dt><dd class="col-7" $text="sampleOwners.filter(item=>State.sampleFields.collaborators.includes(item.id)).map(item=>item.name).join('、')||'{#未选择#}'"></dd>
+        <dt class="col-5">{#协作联系人#}</dt><dd class="col-7" $text="State.sampleFields.contacts.map(item=>item.name).join('、')||'{#未填写#}'"></dd>
+        <dt class="col-5">{#附件#}</dt><dd class="col-7" $text="State.sampleFields.attachments.length+' {#files#}'"></dd>
+      </dl>
+    </template>
+  </StepForm>
+</section>

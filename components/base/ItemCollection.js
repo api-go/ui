@@ -90,6 +90,25 @@ globalThis.Component.register('ItemCollection', container => {
 		const list = [...container.state.list], [item] = list.splice(oldIndex, 1)
 		list.splice(newIndex, 0, item); container.state.list = list; emitChange(); return true
 	}
+    container.removeWithFocus = index => {
+        container.remove(index)
+        requestAnimationFrame(() => {
+            const rows = rowElements()
+            const neighbor = rows[Math.min(index, rows.length - 1)]
+            const button = neighbor?.querySelector('.item-collection-remove') ?? container.querySelector('.item-collection-add')
+            button?.focus()
+        })
+    }
+    container.moveWithFocus = (index, direction) => {
+        const next = index + direction
+        if (!container.reorder(index, next)) return
+        requestAnimationFrame(() => {
+            const row = rowElements()[next]
+            const button = row?.querySelector('[data-collection-move="'+direction+'"]:not(:disabled)')
+                ?? row?.querySelector('[data-collection-move]:not(:disabled)')
+            button?.focus()
+        })
+    }
 	const setupSortable = () => {
 		const items = container.querySelector('[data-item-collection-items]')
 		if (!items || !globalThis.SortableAPI) return
@@ -103,7 +122,11 @@ globalThis.Component.register('ItemCollection', container => {
         <template $each="this.state.list" as="item" index="index">
             <div class="item-collection-item d-flex align-items-center" $data-collection-row="String(item&&typeof item==='object'&&item[this.getAttribute('idfield')||'id']!=null?item[this.getAttribute('idfield')||'id']:index)">
                 <div class="item-collection-value"><div slot-id="item"></div><ul class="text-danger small mt-2 mb-0 ps-3" $if="Object.keys(this.rowErrors(index)).length && this.showRowErrors(index)"><li $each="Object.entries(this.rowErrors(index))" as="failure"><button class="btn btn-link text-danger text-start p-0" type="button" $text="failure[1]" $onclick="this.focusField(thisNode.closest('[data-collection-row]').dataset.collectionRow,failure[0])"></button></li></ul></div>
-                <button type="button" class="item-collection-remove btn btn-link text-danger d-inline-flex align-items-center justify-content-center flex-shrink-0" aria-label="{#Remove#}" title="{#Remove#}" $onclick="this.remove(index)">
+                <div class="d-flex flex-shrink-0" $if="this.hasAttribute('reorder-controls') && this.state.list.length>1">
+                    <button type="button" class="btn btn-link text-body-secondary px-1" data-collection-move="-1" aria-label="{#Move up#}" title="{#Move up#}" $disabled="index===0" $onclick="this.moveWithFocus(index,-1)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn-link text-body-secondary px-1" data-collection-move="1" aria-label="{#Move down#}" title="{#Move down#}" $disabled="index===this.state.list.length-1" $onclick="this.moveWithFocus(index,1)"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                </div>
+                <button type="button" class="item-collection-remove btn btn-link text-danger d-inline-flex align-items-center justify-content-center flex-shrink-0" aria-label="{#Remove#}" title="{#Remove#}" $onclick="this.removeWithFocus(index)">
 					<i class="bi bi-x" aria-hidden="true"></i>
 				</button>
             </div>

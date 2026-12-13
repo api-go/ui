@@ -1,3 +1,12 @@
+# Changelog
+
+## Unreleased — 2026-12-13
+
+- Rebuild the showcase around admin, mobile commerce and component examples. Add desktop/mobile comparison and source inspection. Move retired templates out of the tracked and published catalog.
+- Add LeftPanel and Toolbar. Use Nav, View and native Bootstrap composition for new workspaces. Remove AppShell and Pane from the public loader and document migration.
+- Refine responsive forms, dialogs, navigation and pagination. Improve keyboard focus, frozen-column browsing, themed controls, draft retention and failure recovery.
+- Add runnable coverage for all 42 public components. Put template selection first in the AI guide and distinguish checkout examples from version-pinned CDN usage.
+
 ## [v1.0.12] - 2026-11-10
 
 - 同步中英文 README 的新 scope CDN 示例版本，避免引用不存在的旧 scope 版本号。
@@ -5,8 +14,6 @@
 ## [v1.0.11] - 2026-11-10
 
 - 迁移至 github.com/api-go/ui，同步内部模块路径与依赖。
-
-# Changelog
 
 ## Unreleased — 2026-10-30
 

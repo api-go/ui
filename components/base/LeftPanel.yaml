@@ -1,0 +1,19 @@
+name: LeftPanel
+kind: component
+src: /ui/components/base/LeftPanel.js
+dependencies: [SplitPane, Nav]
+purpose: Independent resizable left column that becomes a drawer on narrow hosts.
+attributes:
+  toggle-in: ID of the mounted Nav that hosts the narrow toggle before its brand.
+  breakpoint: Narrow threshold in pixels, default 768.
+methods:
+  close: Close the narrow drawer and restore focus to its toggle.
+slots:
+  content: Navigation, a resource list, or another bounded sidebar component.
+  drawer-header: Optional override for the brand shown beside the close button. The default uses the Nav referenced by toggle-in.
+rules:
+  - Place the panel and main content as siblings in a Bootstrap flex row.
+  - Multiple panels can share a row or a mounted Nav. Each owns its width, drawer and focus.
+  - The panel supplies its own Resizer. Bind width to LocalStorage when a preference should persist.
+  - The parent row determines available width. The main content owns its own View and scroll region.
+tests: [LeftPanel.test.yaml]

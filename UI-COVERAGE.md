@@ -1,6 +1,6 @@
 # UI 能力覆盖与场景扩展规划
 
-盘点日期：2026-10-29。下列框架矩阵仍是研究与待办，不是全面能力对齐声明；本次模板扩充单独记录。基础为 Bootstrap + State + 公共组件；不引入另一套渲染框架，不修改 State。
+框架对照初稿日期为 2026-10-29。当前公开组件和演示入口以[模板验收清单](templates/review/README.md)为准。下列矩阵保留设计范围与后续专项。
 
 ## 对标对象与达标含义
 
@@ -20,8 +20,8 @@
 
 ## 当前真实覆盖
 
-- 模板扩充前为 admin、mobile、desktop，共5个布局；后台18个业务 View。当前新增 inventory、crm、commerce、office、service、booking、projects、content、saas、analytics、website、patterns 十二个场景系统、89个独立业务 View。各系统复用自己的 View，mobile 仍直接复用后台 View；六个旧单页参考保留。模板验收不能替代下方组件高级能力验收。
-- 现有优势：AppShell/SplitPane/Resizer、具名Hash、List树和虚拟窗口、DataGrid、PagedList/Pagination、AutoForm、Chart、Kanban、代码/Markdown编辑及图形编辑。
+- 当前验收台直接切换后台系统、移动电商和组件示范三个独立入口。42 个公开组件都有可触发的演示，入口、操作和待验项目见模板验收清单。
+- 布局使用 Bootstrap 原生工具类。顶部导航使用 Nav，模块侧栏使用 LeftPanel，双内容区使用 SplitPane 与 Resizer。AppShell 和 Pane 已退出公开加载入口。
 - RemoteSelect承诺有界远程单/多值实体选择及ID标签恢复；TagsInput仍是自由文本。DatePicker覆盖原生 date/time/datetime-local/month/week、界限和范围，不承诺跨时区转换、快捷禁用区间或排班规则。
 - AutoForm有分组列、条件字段、完整草稿异步校验和字段错误恢复；ItemCollection新增稳定行ID字段错误、校验和定位，并保留数组增删排序。进销存商品明细、原生约束、合计和统一保存已验证；复杂可编辑数据表仍使用DataGrid。
 - Dialog/Modal、Toast、RequestState可复用；SidePanel是保留草稿的非模态资源工作区，不能直接等同于通用模态底部弹层。
@@ -33,13 +33,24 @@
 
 ## 桌面与通用框架覆盖矩阵
 
+### 当前模板与官方示范对照
+
+| 官方示范 | 当前模板中的对应场景 | 仍缺的代表性示范 |
+| --- | --- | --- |
+| [Tabler](https://preview.tabler.io/) 的仪表盘、认证、账单、日志、图库和错误页 | 后台仪表盘、账户设置、登录、操作记录、403/404；素材管理、移动购物车及整页服务故障恢复 | 可打印的单据详情、维护状态、统一消息入口 |
+| [Ant Design](https://ant.design/components/overview/) 与 [Ant Design Pro](https://github.com/ant-design/ant-design-pro) 的管理模板及表单、表格、详情组合 | 客户查询与 CRUD、关联订单详情、分步资料录入、可编辑虚拟表格、请求状态 | 有复杂表单错误的完整示范、后台任务结果和详情之间的导航 |
+| [Element Plus](https://element-plus.org/en-US/component/overview.html) 的虚拟表格、分栏、表单与反馈组件 | DataGrid、SplitPane、日期与颜色控件、树选择、资源选择、上传队列和反馈 | 远程大数据选择器、完整的字段级异步校验示范 |
+| [Vant](https://github.com/youzan/vant) 的移动组件体系 | 底部导航、商品列表和详情、购物车、模拟结算、选择器与抽屉 | 手势反馈与滚动加载的移动端用例 |
+
+保留现有三个入口。增加示范时优先利用现有业务数据，将服务异常补到「状态与恢复」，将可打印单据放入已有详情流，将异步校验补到「资料录入」。设备手势与远程大数据属于独立交互能力，需要各自的实现与验收。
+
 以下覆盖参考目录中的能力家族；同一行并不承诺所有高级选项已对齐。后续实现时拆出逐项变体和验收用例。
 
 | 参考能力 | 当前归属/状态 | 补齐内容与表达方式 |
 | --- | --- | --- |
 | Button、Icon、Typography、Text、Link | Bootstrap/原生组合 | 建立可取用用例：图文、图标独立、忙碌、禁用、长标签和可访问名称；不再造基础按钮 |
 | Flex、Grid、Space、Divider、Container | Bootstrap组合 | 用原生类、插槽与容器宽度示例覆盖；不为Row/Space增加包装层 |
-| Layout、Splitter | AppShell/SplitPane/Resizer已有 | 保留分栏、抽屉、宽度持久化与嵌套验收；不是继续堆布局版本 |
+| Layout、Splitter | Bootstrap、LeftPanel、SplitPane、Resizer | 使用 Bootstrap 布局，交互分栏验证抽屉、宽度持久化与焦点回位 |
 | Masonry、BorderBeam | 未覆盖的专项 | 瀑布流可由内容/图库场景验证后补；装饰光效后置，不阻塞基础任务 |
 | Menu、Dropdown、Sidebar、Tabbar | Nav与Bootstrap部分覆盖 | 补长菜单、分组、权限结果显示、窄容器与同源路由组合，不在浏览器执行授权 |
 | Breadcrumb、Tabs、Segmented | Bootstrap外观可组合；行为未形成统一约定 | 数据驱动路径/活动项，键盘、关闭标签、Hash恢复；是否抽组件由行为复用决定 |
@@ -68,7 +79,7 @@
 | Calendar | 基础月/周/日浏览已有 | 月格、周/日议程、事件选择/范围、键盘和手机呈现；冲突/容量仍是预约模板业务规则。资源时间网格、拖排、周期规则、跨时区日历独立规划 |
 | QRCode、CountDown、Copy | 待补通用显示/交互 | 优先成熟小依赖或原生API；与扫码识别、支付执行、服务器时间权威分开 |
 | Tooltip、Popover | Bootstrap运行时已有 | 补声明式初始化/销毁及slot、键盘和触摸用例，不能只给hover示例 |
-| Modal、Drawer | Modal/资源SidePanel/布局抽屉部分覆盖 | 通用模态抽屉与底部弹层需补一致开闭/返回结果/焦点协议，复用Bootstrap能力 |
+| Modal、Drawer | Modal、Drawer、ActionSheet；SidePanel 用于非模态详情 | Drawer 与 ActionSheet 共享开闭、结果与焦点协议，素材场景演示规格抽屉与就地确认 |
 | Alert、Message、Notification、Spin | Bootstrap、Toast、RequestState部分覆盖 | 区分即时消息与持久通知中心；后者为应用View，不是Toast变体 |
 | Popconfirm | Dialog.confirm已覆盖模态确认 | 就地确认若确有复用再扩展；保留取消、焦点与异步失败行为 |
 | Progress、Skeleton | Bootstrap进度/占位外观可用 | 补状态绑定、真实进度适配和骨架区块；不得用计时器伪造上传/后台任务 |

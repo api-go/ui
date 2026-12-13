@@ -1,5 +1,12 @@
 # Test Report
 
+## Unreleased — 2026-12-13
+
+- `npm run build`: validates 55 API contracts and 42 public components and builds the source-adjacent minified modules.
+- `npm test`: 5 ListDataSource tests and 176 component width/density runs, covering 42 public components and two compatibility contracts at 390px and 1280px in compact and roomy modes.
+- Package dry run: three active entries, manifest, module source and demo assets are included. Local archive is excluded.
+- [Template acceptance evidence](templates/review/README.md): responsive layouts, keyboard, routing, error states and isolated Chromium native 200% zoom. Final Codex in-app browser recheck is pending.
+
 ## v1.0.10 - 2026-10-15
 
 - `npm run build`: 42 YAML API contracts、32 public components; source and minified assets generated. Checked-in framework snapshots are preserved unless `sync:frameworks` is explicitly requested.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+  <defs>
+    <g id="cup">
+      <path d="M48 130V84a55 55 0 0 1 110 0v46" fill="none" stroke="#273e33" stroke-width="16"/>
+      <path d="M16 155h174l-23 275q-64 28-128 0z" fill="currentColor"/>
+      <rect x="6" y="135" width="194" height="40" rx="12" fill="#273e33"/>
+      <path d="M41 215v156" stroke="#e8ede9" stroke-opacity=".6" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="103" cy="305" r="27" fill="none" stroke="#e8ede9" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="720" height="720" fill="#e8ede9"/>
+  <ellipse cx="360" cy="574" rx="228" ry="25" fill="#d1d9d3"/>
+  <use href="#cup" x="144" y="126" color="#647b6c"/>
+  <use href="#cup" x="366" y="126" color="#9d8469"/>
+</svg>

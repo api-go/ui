@@ -5,7 +5,30 @@ testData:
   slotBoard: { columns: [{ id: todo, title: Todo, items: [{ id: c1, title: First, content: Work }] }, { id: empty, title: Empty, items: [] }] }
   extras: { card: [{ name: title, label: Task title, type: text }, { name: priority, label: Priority, type: select, options: [low, high] }] }
   isolatedBoard: { columns: [{ id: todo, title: Todo, items: [{ id: c1, title: First, content: Work }] }] }
+  moveBoard: { columns: [{ id: todo, title: Todo, items: [{ id: allowed, title: Move me, extra: 7 }] }, { id: done, title: Done, items: [{ id: existing, title: Stay here }] }] }
 cases:
+  - name: card editor moves to the selected column and restores focus
+    attributes: { id: subject, "$.state.data": testData.moveBoard }
+    actions:
+      - script: |
+          const modal = subject.querySelector('.kanban-editor')
+          const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, {once:true}))
+          subject.querySelector('[data-card-id="allowed"] [data-kanban-card-edit]').click()
+          await shown
+          const select = modal.querySelector('select')
+          if (select.value !== 'todo') throw Error('The original column should be selected')
+          select.value = 'done'
+          select.dispatchEvent(new Event('change', {bubbles:true}))
+          if (subject.state.data.columns[0].items.length !== 1) throw Error('The column change is only a draft until commit')
+          const hidden = new Promise(resolve => modal.addEventListener('hidden.bs.modal', resolve, {once:true}))
+          subject.commitEdit()
+          await hidden
+          if (!document.activeElement.closest('[data-column-id="done"] [data-card-id="allowed"]')) throw Error('Focus should follow the moved card')
+    after:
+      - property: {path: "subject.state.data.columns[0].items.length", equals: 0}
+      - property: {path: "subject.state.data.columns[1].items[1].extra", equals: 7}
+      - event: {name: change, count: 1}
+      - event: {name: update, count: 1}
   - name: private native changes do not escape as document changes
     attributes: { id: subject, "$.state.data": testData.isolatedBoard }
     slots: {}

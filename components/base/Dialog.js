@@ -4,6 +4,10 @@
 globalThis.Component.register('Dialog', container => {
   globalThis.Component.getSetupFunction('Modal')(container)
   const actionButtons = () => [...container.querySelectorAll('.modal-footer button:not(:disabled)')]
+  const defaultAction = () => {
+    const buttons = actionButtons()
+    return container.state?.type === 'danger' ? buttons[0] : buttons.at(-1)
+  }
   const onKeydown = event => {
     if (event.isComposing) return
     if (event.key === 'Escape') {
@@ -14,7 +18,7 @@ globalThis.Component.register('Dialog', container => {
       return
     }
     if (event.key !== 'Enter' || event.target?.matches?.('textarea,[contenteditable="true"]')) return
-    const button = event.target?.closest?.('.modal-footer button') || actionButtons().at(-1)
+    const button = event.target?.closest?.('.modal-footer button') || defaultAction()
     if (!button) return
     event.preventDefault()
     event.stopPropagation()
@@ -25,14 +29,14 @@ globalThis.Component.register('Dialog', container => {
   container.addEventListener('keydown', onKeydown, true)
   container.addEventListener('shown.bs.modal', () => {
     document.querySelectorAll('.modal-backdrop').item(document.querySelectorAll('.modal-backdrop').length - 1)?.classList.add('dialog-backdrop')
-    actionButtons().at(-1)?.focus()
+    defaultAction()?.focus()
   })
 }, globalThis.Util.makeDom(/*html*/`
 <div class="modal fade" data-bs-backdrop="static">
   <div class="modal-dialog modal-dialog-centered">
     <div $class="modal-content bg-body text-body border-\${this.state?.type || 'primary'} border-2 shadow-lg">
       <template $if="this.state?.title">
-        <div $class="modal-header py-2 px-3 bg-body-tertiary fw-bold text-\${this.state?.type || 'primary'}" $text="this.state?.title"></div>
+        <div $class="modal-header py-2 px-3 bg-body-tertiary fw-bold text-\${this.state?.type || 'primary'}-emphasis" $text="this.state?.title"></div>
       </template>
       <div class="modal-body p-4 text-center">
         <div $text="this.state?.message" class="fs-5 text-body-secondary"></div>

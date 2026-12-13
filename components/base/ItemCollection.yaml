@@ -4,6 +4,7 @@ src: /ui/components/base/ItemCollection.js
 dependencies: [SortableAPI, Disposer]
 purpose: Render a bindable array using item and creator slots, with removal and drag sorting.
 attributes:
+  reorder-controls: Show move-up and move-down buttons when there are at least two rows. Keyboard focus follows the moved row.
   layout: "horizontal | vertical; defaults to horizontal"
   type: "object | string | number | boolean; defaults to object"
   idfield: "Stable row identity field, default id; required for errors retained across reordering. Scalar rows use current indexes."
@@ -36,7 +37,7 @@ rules:
   - Bind with $bind; do not configure $.state.value.
   - Missing slots must not prevent programmatic add, remove, bind, or change behavior.
   - Slotted item content is kept in a dedicated receiver; removal controls remain owned by ItemCollection.
-  - Collection action buttons never submit an ancestor form.
+  - Collection action buttons never submit an ancestor form. Removing a row from the UI focuses the neighboring remove button or the Add button when the list is empty.
   - Creator and Add align through intrinsic flex layout; no fixed button width/height or absolute pixel offsets. Removal occupies an in-flow action region and becomes visible on hover/focus or touch devices.
   - Inherits ui-sm/ui-lg across item, creator and actions. Switching density must retain controls and bound draft values; creator slots should use ordinary Bootstrap controls rather than fixed small classes.
   - Clicking Add commits visible native creator-control values even when browser autofill or programmatic display did not emit input/change first.

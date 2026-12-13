@@ -1,0 +1,25 @@
+<script>
+  const gridGroups = [
+    {id:'records',label:'{#示例数据#}',icon:'folder'},
+    {id:'north',parent:'records',label:'{#北区#}',icon:'table'},
+    {id:'south',parent:'records',label:'{#南区#}',icon:'table'}
+  ]
+  const gridFields = [
+    {id:'code',name:'code',type:'v20',settings:{label:'{#编号#}',pinned:'left'}},
+    {id:'name',name:'name',type:'v80',settings:{label:'{#名称#}',width:200}},
+    {id:'amount',name:'amount',type:'ff',settings:{label:'{#金额#}',type:'number'}},
+    {id:'status',name:'status',type:'v20',settings:{label:'{#状态#}',type:'select',options:['待处理','已完成']}}
+  ]
+  const gridDefaultRows = Object.fromEntries(['north','south'].map(region => [region, Array.from({length:3000}, (_, i) => ({
+    id: region+'-'+i, code: String(i+1).padStart(4,'0'), name: (region==='north'?'北区':'南区')+'记录 '+(i+1),
+    amount: (i+1)*25, status: i%3?'待处理':'已完成'
+  }))]))
+  const gridRegion = () => Hash.gridRegion==='south'?'south':'north'
+  Hash.gridRegion ??= 'north'
+</script>
+<LeftPanel id="gridPanel" toggle-in="topNav">
+  <List slot="content" mode="tree" collapsible default-expand-depth="2" auto-select iconfield="icon" .changebind="AdminGrid" $.state.list="gridGroups" $bind="Hash.gridRegion" $onchange="gridPanel.close()"></List>
+</LeftPanel>
+<section class="d-flex flex-column flex-fill overflow-hidden w-100">
+  <DataGrid id="reviewGrid" .changebind="AdminGrid" $each="gridGroups.filter(group=>group.id===gridRegion())" as="region" key="id" class="flex-fill overflow-hidden" editable no-advanced toolbar="bottom" help $.state.fields="gridFields" $.state.list="adminClone(LocalStorage.reviewGridRows?.[region.id]??gridDefaultRows[region.id])" $onsave="LocalStorage.reviewGridRows={...LocalStorage.reviewGridRows,[region.id]:event.detail.list};Toast.show('{#已保存示例数据#}',{type:'success',buttons:[]})"></DataGrid>
+</section>

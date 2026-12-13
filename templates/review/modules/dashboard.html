@@ -1,0 +1,43 @@
+<script>
+  const overviewMetrics = [
+    { label: '{#客户#}', value: () => admin_state.data.customers.length },
+    { label: '{#订单#}', value: () => admin_state.data.orders.length },
+    { label: '{#待跟进#}', value: () => admin_state.data.customers.filter(customer => customer.status === '待跟进').length },
+    { label: '{#订单总额#}', value: () => adminCompactMoney(admin_state.data.orders.reduce((total, order) => total + order.amount, 0)) }
+  ]
+  const overviewTrend = (dark, labels) => ({
+    type: 'line',
+    data: { labels: ['周一','周二','周三','周四','周五','周六','周日'].map(day => labels[day] ?? day), datasets: [
+      { label: labels.本周 ?? '本周', data: [28,42,37,56,48,63,52], borderColor: '#818cf8', backgroundColor: '#818cf8', tension: .3 },
+      { label: labels.上周 ?? '上周', data: [24,31,36,34,42,50,44], borderColor: '#34d399', backgroundColor: '#34d399', borderDash: [5,4], tension: .3 }
+    ] },
+    options: {
+      animation: false, maintainAspectRatio: false, color: dark ? '#dee2e6' : '#495057',
+      scales: {
+        x: { ticks: { color: dark ? '#adb5bd' : '#495057' }, grid: { color: dark ? '#ffffff14' : '#00000014' } },
+        y: { beginAtZero: true, ticks: { color: dark ? '#adb5bd' : '#495057', callback: value => '¥'+value+'k' }, grid: { color: dark ? '#ffffff14' : '#00000014' } }
+      }
+    }
+  })
+  const orderStatuses = ['待确认','进行中','已完成']
+  const overviewStatus = (orders, labels) => ({
+    type: 'doughnut',
+    data: { labels: orderStatuses.map(status => labels[status] ?? status), datasets: [{ data: orderStatuses.map(status => orders.filter(order => order.status === status).length), backgroundColor: ['#94a3b8','#818cf8','#34d399'], borderWidth: 0, radius: '86%' }] },
+    options: { animation: false, maintainAspectRatio: false }
+  })
+</script>
+<section class="flex-fill overflow-auto p-3 p-lg-4">
+  <PageHeader class="mb-3" heading="{#仪表盘#}"></PageHeader>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3" $each="overviewMetrics" as="metric">
+      <div class="rounded border p-2 p-sm-3 h-100">
+        <span class="small d-block text-body-secondary mb-2" $text="metric.label"></span>
+        <strong class="h3 d-block mb-0 lh-sm" $text="metric.value()"></strong>
+      </div>
+    </div>
+  </div>
+  <div class="row g-3">
+    <section class="col-12 col-md-6"><div class="border rounded p-3 h-100"><h2 class="h6 mb-2">{#七日订单金额 · 示例#}</h2><div class="ratio ratio-4x3"><Chart legend="buttons" class="position-absolute top-0 start-0" $.state.config="overviewTrend(LocalStorage.darkMode, Cookie.language?.startsWith('en') ? english : {})"></Chart></div></div></section>
+    <section class="col-12 col-md-6"><div class="border rounded p-3 h-100"><h2 class="h6 mb-2">{#订单状态 · 示例#}</h2><div class="ratio ratio-4x3"><Chart legend="buttons" class="position-absolute top-0 start-0" $.state.config="overviewStatus(admin_state.data.orders, Cookie.language?.startsWith('en') ? english : {})"></Chart></div></div></section>
+  </div>
+</section>

@@ -4,6 +4,9 @@ src: /ui/components/data/Chart.js
 dependencies: [/ui/libraries/ChartJS.js, Disposer]
 purpose: Render a native Chart.js configuration without external script references or a second mapping API.
 
+attributes:
+  legend: 'Set to buttons for keyboard-accessible HTML legend buttons; otherwise use the native canvas legend.'
+
 state:
   config: "Native Chart.js { type, data, options, plugins } configuration. Replace it to recreate the chart."
 

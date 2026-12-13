@@ -12,7 +12,7 @@ Component.register('ActionBar', container => {
 }, Util.makeDom(`
 <div role="group" aria-label="Actions" class="d-flex flex-wrap align-items-center">
   <div slot-id="start" class="d-flex flex-wrap align-items-center"></div>
-  <span $if="this.state.selection.length" class="text-body-secondary" role="status" $text="this.state.selection.length+' {#selected#}'"></span>
+  <span $if="this.state.selection.length" class="text-body-secondary" role="status" $text="'{#Selected#}: '+this.state.selection.length"></span>
   <div class="action-bar-primary d-flex flex-wrap align-items-center">
     <button $each="this.state.actions.filter(action=>action.primary)" as="action" type="button" $class="'btn '+(action.danger?'btn-danger':'btn-primary')" $disabled="this.state.busy || action.disabled" $onclick="this.run(action.id)"><i $if="action.icon" $class="'bi bi-'+action.icon" aria-hidden="true"></i><span $text="action.label"></span></button>
   </div>

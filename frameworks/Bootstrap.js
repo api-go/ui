@@ -22,13 +22,13 @@
 }
 .ui-toolbar-fields {gap: var(--ui-toolbar-gap, var(--ui-gap, .5rem));}
 :is(.ui-link.btn, .ui-link .btn) {
-  --bs-btn-color: var(--ui-link-color, var(--bs-link-color)) !important;
+  --bs-btn-color: var(--ui-link-color, var(--bs-primary-text-emphasis)) !important;
   --bs-btn-bg: transparent !important;
   --bs-btn-border-color: transparent !important;
-  --bs-btn-hover-color: var(--ui-link-hover-color, var(--bs-link-hover-color)) !important;
+  --bs-btn-hover-color: var(--ui-link-hover-color, var(--bs-primary-text-emphasis)) !important;
   --bs-btn-hover-bg: transparent !important;
   --bs-btn-hover-border-color: transparent !important;
-  --bs-btn-active-color: var(--ui-link-hover-color, var(--bs-link-hover-color)) !important;
+  --bs-btn-active-color: var(--ui-link-hover-color, var(--bs-primary-text-emphasis)) !important;
   --bs-btn-active-bg: transparent !important;
   --bs-btn-active-border-color: transparent !important;
   --bs-btn-disabled-color: var(--bs-secondary-color) !important;
@@ -41,8 +41,8 @@
   --bs-btn-active-color: var(--bs-emphasis-color) !important;
 }
 :is(.ui-link.pagination, .ui-link .pagination) {
-  --bs-pagination-color: var(--bs-link-color);
-  --bs-pagination-hover-color: var(--bs-link-hover-color);
+  --bs-pagination-color: var(--bs-primary-text-emphasis);
+  --bs-pagination-hover-color: var(--bs-primary-text-emphasis);
   --bs-pagination-active-color: var(--bs-emphasis-color);
 }
 :is(.ui-link.pagination, .ui-link .pagination) .page-link {
@@ -4838,9 +4838,10 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 	defineJQueryPlugin(Toast);
 	//#endregion
 	//#region src/index.js
+	const brandPrimary = "#9339df";
 	var BootstrapThemes = {
 		steady: {
-			primary: "#a855f7",
+			primary: brandPrimary,
 			secondary: "#57606a",
 			success: "#1a7f37",
 			info: "#8ecae6",
@@ -4866,7 +4867,7 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 			}
 		},
 		clean: {
-			primary: "#a855f7",
+			primary: brandPrimary,
 			secondary: "#416181",
 			success: "#5e754a",
 			info: "#6ca8b8",
@@ -4888,7 +4889,7 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 			}
 		},
 		soft: {
-			primary: "#a855f7",
+			primary: brandPrimary,
 			secondary: "#6c757d",
 			success: "#43ad51",
 			info: "#3794ff",
@@ -4909,12 +4910,13 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 				bodyTertiaryBg: "#50503f",
 				bodySecondaryBg: "#2f2f24",
 				borderColor: "#77775a",
+				primaryTextEmphasis: "#dec0f3",
 				warningBgSubtle: "#5c501e",
 				warningTextEmphasis: "#ffe69c"
 			}
 		},
 		cool: {
-			primary: "#a855f7",
+			primary: brandPrimary,
 			secondary: "#64748b",
 			success: "#13a08f",
 			info: "#38bdf8",
@@ -5135,7 +5137,6 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 					const activeColor = Bootstrap._shadeColor(hex, .2);
 					vars.push({
 						name,
-						hex,
 						hoverColor,
 						activeColor
 					});
@@ -5156,9 +5157,16 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 					setVar("link-hover-color", palette["link-hover-color"] || palette.linkHoverColor || hoverColor);
 				}
 				if (selector) themeVars += `${selector}{${declarations.join("")}}`;
-				vars.forEach(({ name, hex, hoverColor, activeColor }) => {
+				vars.forEach(({ name, hoverColor, activeColor }) => {
+					const baseColor = palette[name];
+					const text = Bootstrap._buttonText(baseColor, "color");
+					const hoverText = Bootstrap._buttonText(hoverColor, "hover-color");
+					const activeText = Bootstrap._buttonText(activeColor, "active-color");
 					cssPatch += `
-                        .btn-${name} {
+                        ${selector}.btn-${name} {
+                            ${text}
+                            ${hoverText}
+                            ${activeText}
                             --bs-btn-bg: var(--bs-${name}) !important;
                             --bs-btn-border-color: var(--bs-${name}) !important;
                             --bs-btn-hover-bg: ${hoverColor} !important;
@@ -5210,10 +5218,9 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 
                         /* 进度条与分页 (Progress & Pagination) */
                         .progress-bar { background-color: var(--bs-primary) !important; }
-                        .page-link { color: var(--bs-primary); }
-                        .active > .page-link, .page-link.active {
-                            background-color: var(--bs-primary) !important;
-                            border-color: var(--bs-primary) !important;
+                        .pagination {
+                            --bs-pagination-active-bg: var(--bs-primary);
+                            --bs-pagination-active-border-color: var(--bs-primary);
                         }
 
                         /* 导航与下拉菜单 (Nav & Dropdown) */
@@ -5293,6 +5300,17 @@ ${lineControls}:disabled {color: var(--bs-tertiary-color);}
 				g: parseInt(result[2], 16),
 				b: parseInt(result[3], 16)
 			} : null;
+		},
+		_buttonText: (background, state) => {
+			const rgb = Bootstrap._hexToRgb(background);
+			if (!rgb) return "";
+			const linear = (value) => {
+				const channel = value / 255;
+				return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+			};
+			const luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
+			const text = luminance + 0.05 >= Math.sqrt(0.05 * 1.05) ? "#000" : "#fff";
+			return `--bs-btn-${state}: ${text} !important;`;
 		},
 		_shadeColor: (hex, amount) => {
 			const rgb = Bootstrap._hexToRgb(hex);
